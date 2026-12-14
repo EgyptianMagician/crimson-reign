@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crimson Reign — Gothic Vampire RPG</title>
+<style>
+  :root {
+    --bg: #09090e;
+    --card: #12121a;
+    --card2: #181823;
+    --border: #2a2838;
+    --crimson: #e11d48;
+    --crimson-dk: #881337;
+    --gold: #eab308;
+    --green: #22c55e;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --text: #f4f4f7;
+    --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+    padding-bottom: 56px;
+    overflow-x: hidden;
+  }
+  #fx-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hud, main.container { position: relative; z-index: 1; }
+  #error-box {
+    display: none;
+    position: relative;
+    z-index: 300;
+    background: #450a0a;
+    border: 2px solid var(--crimson);
+    color: #fecaca;
+    padding: 16px;
+    margin: 16px;
+    border-radius: 10px;
+    font-family: monospace;
+    white-space: pre-wrap;
+  }
+  .container { max-width: 980px; margin: 0 auto; padding: 0 12px; }
+
+  /* Screen Shake & Floating Numbers */
+  @keyframes screenShake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-6px, 3px); }
+    40% { transform: translate(6px, -3px); }
+    60% { transform: translate(-4px, -2px); }
+    80% { transform: translate(4px, 2px); }
+  }
+  .shake-anim { animation: screenShake 0.3s ease-in-out; }
+  @keyframes floatRise {
+    0% { opacity: 0; transform: translate(-50%, 6px) scale(0.85); }
+    18% { opacity: 1; transform: translate(-50%, -8px) scale(1.06); }
+    100% { opacity: 0; transform: translate(-50%, -48px) scale(0.95); }
+  }
+  .floater {
+    position: fixed;
+    pointer-events: none;
+    z-index: 200;
+    font-weight: 800;
+    font-size: 0.92rem;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.95);
+    animation: floatRise 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    white-space: nowrap;
+  }
+  .fl-cash { color: #4ade80; }
+  .fl-xp { color: #c084fc; }
+  .fl-dmg { color: #fb7185; }
+  .fl-gold { color: #facc15; font-size: 1.05rem; }
+
+  /* Sticky HUD */
+  .hud {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(10, 10, 16, 0.93);
+    border-bottom: 1px solid #3a1828;
+    box-shadow: 0 4px 22px rgba(0, 0, 0, 0.7);
+    padding: 9px 0;
+    backdrop-filter: blur(8px);
+  }
+  .hud-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .hud-id { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .lvl-badge {
+    background: linear-gradient(135deg, var(--crimson), var(--crimson-dk));
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.76rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    box-shadow: 0 0 10px rgba(225, 29, 72, 0.45);
+  }
+  .rank-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(42, 34, 21, 0.88);
+    border: 1px solid #785c20;
+    color: var(--gold);
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-weight: 600;
+  }
+  .sp-pill {
+    background: rgba(168, 85, 247, 0.22);
+    border: 1px solid var(--purple);
+    color: #e9d5ff;
+    font-size: 0.73rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+  }
+  .hud-money { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; font-size: 0.82rem; font-weight: 600; }
+  .money-cash { color: var(--green); }
+  .money-vault { color: var(--gold); }
+  .money-flow { color: var(--muted); }
+  .sfx-btn {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.73rem;
+    cursor: pointer;
+  }
+
+  /* Liquid Vials */
+  @keyframes liquidShimmer {
+    0% { background-position: 0 0; }
+    100% { background-position: 28px 0; }
+  }
+  .bars-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  @media (max-width: 680px) { .bars-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat-box {
+    background: rgba(18, 18, 26, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 8px;
+  }
+  .stat-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .stat-label strong { color: var(--text); }
+  .vial-bg {
+    background: #07070b;
+    height: 8px;
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .vial-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.25s ease-out;
+    background-size: 28px 28px;
+    animation: liquidShimmer 1.6s linear infinite;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  .fill-hp { background-image: linear-gradient(45deg, rgba(255,255,255,0.14) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.14) 75%, transparent 75%, transparent), linear-gradient(90deg, #9f1239, #f43f5e); }
+  .fill-en { background-image: linear-gradient(45deg, rgba(255,255,255,0.14) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.14) 75%, transparent 75%, transparent), linear-gradient(90deg, #b45309, #f59e0b); }
+  .fill-st { background-image: linear-gradient(45deg, rgba(255,255,255,0.14) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.14) 75%, transparent 75%, transparent), linear-gradient(90deg, #4338ca, #818cf8); }
+  .fill-xp { background-image: linear-gradient(45deg, rgba(255,255,255,0.14) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.14) 75%, transparent 75%, transparent), linear-gradient(90deg, #047857, #10b981); }
+
+  /* 8-Tab Navigation */
+  .nav {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    margin: 12px 0;
+  }
+  @media (max-width: 780px) { .nav { grid-template-columns: repeat(4, 1fr); } }
+  .tab-btn {
+    background: rgba(18, 18, 26, 0.94);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 4px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.76rem;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { border-color: #52526b; color: var(--text); }
+  .tab-btn.active {
+    background: linear-gradient(180deg, #4c0519, #881337);
+    border-color: var(--crimson);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(225, 29, 72, 0.35);
+  }
+  .badge-dot {
+    background: var(--gold);
+    color: #111;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 99px;
+    margin-left: 3px;
+  }
+
+  /* Toast */
+  .toast {
+    background: rgba(24, 24, 35, 0.96);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--crimson);
+    padding: 9px 12px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .toast.good { border-left-color: var(--green); }
+  .toast.gold { border-left-color: var(--gold); }
+
+  /* Cards & Rows */
+  .card {
+    position: relative;
+    background: rgba(17, 17, 25, 0.93);
+    border: 1px solid #302838;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+  .card::before, .card::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: rgba(225, 29, 72, 0.45);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .card::before { top: 4px; left: 4px; border-width: 1px 0 0 1px; border-top-left-radius: 4px; }
+  .card::after { bottom: 4px; right: 4px; border-width: 0 1px 1px 0; border-bottom-right-radius: 4px; }
+
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: 1.02rem; font-weight: 700; color: #fff; }
+  .sub { font-size: 0.78rem; color: var(--muted); }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 680px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .item-row {
+    background: rgba(24, 24, 35, 0.94);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 11px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tier-1 { border-left: 3px solid #64748b; }
+  .tier-2 { border-left: 3px solid #10b981; }
+  .tier-3 { border-left: 3px solid #3b82f6; }
+  .tier-4 { border-left: 3px solid #a855f7; }
+  .tier-5 { border-left: 3px solid #f59e0b; border-color: rgba(245, 158, 11, 0.45); box-shadow: 0 0 14px rgba(225, 29, 72, 0.16); }
+
+  @keyframes threatPulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(225, 29, 72, 0.18); }
+    50% { box-shadow: 0 0 14px rgba(225, 29, 72, 0.42); }
+  }
+  .threat-low { border-left: 3px solid var(--green); }
+  .threat-even { border-left: 3px solid var(--gold); }
+  .threat-high { border-left: 3px solid var(--crimson); border-color: rgba(225, 29, 72, 0.45); animation: threatPulse 2.4s infinite; }
+
+  .item-left { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 220px; }
+  .item-info { flex: 1; min-width: 200px; }
+  .item-name { font-weight: 700; font-size: 0.92rem; color: #fff; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .tag {
+    background: #101018;
+    border: 1px solid var(--border);
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .tag.pos { color: var(--green); border-color: #1e462d; }
+  .tag.neg { color: var(--crimson); border-color: #571828; }
+  .tag.gold { color: var(--gold); border-color: #574415; }
+  .tag.blue { color: #60a5fa; border-color: #1e3a5f; }
+  .tag.purple { color: #d8b4fe; border-color: #4c1d95; }
+
+  /* Progress Bars */
+  .mini-bar {
+    height: 6px;
+    background: #09090e;
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 6px;
+    max-width: 240px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .mini-fill { height: 100%; background: linear-gradient(90deg, var(--crimson), var(--gold)); border-radius: 99px; }
+
+  /* Buttons & Inputs */
+  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button.btn {
+    background: linear-gradient(180deg, #e11d48, #be123c);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 7px 11px;
+    border-radius: 7px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+    min-height: 34px;
+  }
+  button.btn:hover:not(:disabled) { filter: brightness(1.14); }
+  button.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.btn-sec { background: #252534; border: 1px solid #3f3f55; color: var(--text); }
+  button.btn-gold { background: linear-gradient(180deg, #ca8a04, #a16207); color: #fff; }
+  button.btn-green { background: linear-gradient(180deg, #16a34a, #15803d); color: #fff; }
+
+  input[type="text"], input[type="number"], textarea {
+    background: #0d0d14;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 0.83rem;
+    width: 100%;
+  }
+  .sub-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sub-btn {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.77rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sub-btn.active { border-color: var(--crimson); color: #fff; background: #31121e; }
+  .stars { color: var(--gold); letter-spacing: 1px; font-size: 0.86rem; }
+  .log-list { max-height: 180px; overflow-y: auto; font-size: 0.78rem; color: var(--muted); }
+  .log-list div { padding: 4px 0; border-bottom: 1px solid #20202a; }
+
+  /* Procedural SVG Frames */
+  .svg-frame {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #0d0d14;
+    border: 1px solid #3c2638;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.65);
+  }
+  .svg-frame.hud-avatar { border-radius: 8px; border-color: #6b213a; }
+  .svg-frame.crest-frame { background: transparent; border: none; box-shadow: none; border-radius: 0; }
+  .svg-frame.medallion-frame { border-radius: 50%; border-width: 1.5px; }
+  .med-t1 { border-color: #64748b; }
+  .med-t2 { border-color: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.28); }
+  .med-t3 { border-color: #3b82f6; box-shadow: 0 0 9px rgba(59,130,246,0.32); }
+  .med-t4 { border-color: #a855f7; box-shadow: 0 0 11px rgba(168,85,247,0.38); }
+  .med-t5 { border-color: #f59e0b; box-shadow: 0 0 13px rgba(245,158,11,0.48); }
+
+  .hero-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: linear-gradient(135deg, rgba(44, 10, 24, 0.65), rgba(17, 17, 25, 0.92));
+    border: 1px solid #4c1d32;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .rank-track { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .rank-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    font-size: 0.71rem;
+    background: #101017;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .rank-step.unlocked { border-color: #6b4e16; color: #fde68a; background: rgba(42, 34, 21, 0.75); }
+  .rank-step.current { border-color: var(--crimson); color: #fff; background: #4c0519; font-weight: 700; }
+  .roster-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #13131d;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fx-canvas"></canvas>
+<div id="error-box"></div>
+
+<header class="hud" id="hud">
+  <div class="container">
+    <div class="hud-top">
+      <div class="hud-id">
+        <span id="hud-avatar-slot"></span>
+        <span class="lvl-badge" id="hud-lvl">LVL 1</span>
+        <strong id="hud-name">Lord Vladislav</strong>
+        <span class="rank-badge">
+          <span id="hud-crest-slot"></span>
+          <span id="hud-rank">Fledgling</span>
+        </span>
+        <span class="sp-pill" id="hud-sp" style="display:none;">0 SP</span>
+      </div>
+      <div class="hud-money">
+        <span class="money-cash" title="Unbanked Blood">Blood: $<span id="hud-cash">500</span></span>
+        <span class="money-vault" title="Vaulted Blood">Vault: $<span id="hud-vault">0</span></span>
+        <span class="money-flow" title="Hourly Net Cashflow">Net: <span id="hud-flow">$0/hr</span> (<span id="t-upkeep">60:00</span>)</span>
+        <button class="sfx-btn" id="btn-sfx" data-action="toggle-sfx">SFX: ON</button>
+      </div>
+    </div>
+    <div class="bars-grid">
+      <div class="stat-box">
+        <div class="stat-label"><span>Health <span id="t-hp">FULL</span></span><strong id="v-hp">100/100</strong></div>
+        <div class="vial-bg"><div class="vial-fill fill-hp" id="b-hp" style="width:100%"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label"><span>Energy <span id="t-en">FULL</span></span><strong id="v-en">20/20</strong></div>
+        <div class="vial-bg"><div class="vial-fill fill-en" id="b-en" style="width:100%"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label"><span>Stamina <span id="t-st">FULL</span></span><strong id="v-st">5/5</strong></div>
+        <div class="vial-bg"><div class="vial-fill fill-st" id="b-st" style="width:100%"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label"><span>Experience</span><strong id="v-xp">0/50</strong></div>
+        <div class="vial-bg"><div class="vial-fill fill-xp" id="b-xp" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container" id="app-root">
+  <nav class="nav" id="nav-tabs"></nav>
+  <div id="toast-slot"></div>
+  <div id="tab-content"><div class="card">Awakening from the crypt...</div></div>
+</main>
+
+<script>
+(function() {
+  "use strict";
+
+  /* =========================================================================
+     0. BOOT ERROR BOUNDARY
+     ========================================================================= */
+  function showFatalError(err) {
+    var box = document.getElementById("error-box");
+    if (box) {
+      box.style.display = "block";
+      box.textContent = "CRIMSON REIGN RUNTIME ERROR:\n" + (err && err.stack ? err.stack : String(err));
+    }
+  }
+  window.onerror = function(msg, src, line, col, err) {
+    showFatalError(err || (msg + " (" + line + ":" + col + ")"));
+  };
+
+  /* =========================================================================
+     1. PROCEDURAL WEB AUDIO SFX & VISUAL FX (PASS 1)
+     ========================================================================= */
+  var audioCtx = null;
+  function playSfx(type) {
+    if (state && state.muted) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var now = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "click") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.05);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.start(now); osc.stop(now + 0.055);
+      } else if (type === "coin") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.setValueAtTime(880, now + 0.06);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.start(now); osc.stop(now + 0.21);
+      } else if (type === "hit") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+        gain.gain.setValueAtTime(0.13, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.start(now); osc.stop(now + 0.24);
+      } else if (type === "level") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(330, now);
+        osc.frequency.setValueAtTime(440, now + 0.09);
+        osc.frequency.setValueAtTime(660, now + 0.18);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.start(now); osc.stop(now + 0.43);
+      } else if (type === "err") {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.14);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now); osc.stop(now + 0.16);
+      }
+    } catch (e) {}
+  }
+
+  var fxParticles = [];
+  var fxSlashes = [];
+  var fxCanvas = null, fxCtx = null, fxW = 0, fxH = 0;
+
+  function initCanvas() {
+    fxCanvas = document.getElementById("fx-canvas");
+    if (!fxCanvas || !fxCanvas.getContext) return;
+    fxCtx = fxCanvas.getContext("2d");
+    function resize() {
+      fxW = fxCanvas.width = window.innerWidth;
+      fxH = fxCanvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+    for (var i = 0; i < 36; i++) {
+      fxParticles.push({
+        ambient: true,
+        x: Math.random() * fxW,
+        y: Math.random() * fxH,
+        vx: (Math.random() - 0.5) * 0.28,
+        vy: -0.22 - Math.random() * 0.45,
+        r: 1 + Math.random() * 2,
+        a: 0.2 + Math.random() * 0.5,
+        col: Math.random() < 0.78 ? "#e11d48" : "#eab308"
+      });
+    }
+    var last = performance.now();
+    function loop(now) {
+      var dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      fxCtx.clearRect(0, 0, fxW, fxH);
+      var grad = fxCtx.createRadialGradient(fxW * 0.5, fxH * 0.15, 40, fxW * 0.5, fxH * 0.5, Math.max(fxW, fxH) * 0.78);
+      grad.addColorStop(0, "rgba(136,19,55,0.08)");
+      grad.addColorStop(1, "rgba(0,0,0,0.45)");
+      fxCtx.fillStyle = grad;
+      fxCtx.fillRect(0, 0, fxW, fxH);
+
+      for (var i = fxParticles.length - 1; i >= 0; i--) {
+        var p = fxParticles[i];
+        p.x += p.vx * dt * 60;
+        p.y += p.vy * dt * 60;
+        if (p.ambient) {
+          if (p.y < -8) { p.y = fxH + 8; p.x = Math.random() * fxW; }
+          if (p.x < -8) p.x = fxW + 8;
+          if (p.x > fxW + 8) p.x = -8;
+        } else {
+          p.vy += 0.14 * dt * 60;
+          p.life -= dt;
+          p.a = Math.max(0, p.life / p.maxLife);
+          if (p.life <= 0) { fxParticles.splice(i, 1); continue; }
+        }
+        fxCtx.globalAlpha = p.a;
+        fxCtx.fillStyle = p.col;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+
+      for (var s = fxSlashes.length - 1; s >= 0; s--) {
+        var sl = fxSlashes[s];
+        sl.life -= dt;
+        if (sl.life <= 0) { fxSlashes.splice(s, 1); continue; }
+        var prog = 1 - (sl.life / sl.maxLife);
+        fxCtx.save();
+        fxCtx.translate(sl.x, sl.y);
+        fxCtx.rotate(sl.ang);
+        fxCtx.globalAlpha = Math.sin(prog * Math.PI);
+        fxCtx.strokeStyle = "#f43f5e";
+        fxCtx.lineWidth = 3.5;
+        fxCtx.beginPath();
+        fxCtx.arc(0, 0, 34 + prog * 22, -0.8, 0.8);
+        fxCtx.stroke();
+        fxCtx.restore();
+      }
+      fxCtx.globalAlpha = 1;
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function triggerVfx(kind, x, y) {
+    var cx = x || fxW * 0.5;
+    var cy = y || fxH * 0.4;
+    var col = kind === "combat" ? "#f43f5e" : (kind === "heal" ? "#22c55e" : "#facc15");
+    var count = kind === "level" ? 28 : 14;
+    if (kind === "combat") {
+      fxSlashes.push({ x: cx, y: cy, ang: (Math.random() - 0.5) * 2.4, life: 0.34, maxLife: 0.34 });
+    }
+    for (var i = 0; i < count && fxParticles.length < 130; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var spd = 1.4 + Math.random() * 3.8;
+      fxParticles.push({
+        ambient: false, x: cx, y: cy,
+        vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 1.2,
+        r: 1.5 + Math.random() * 2.4, a: 1,
+        life: 0.5 + Math.random() * 0.4, maxLife: 0.9, col: col
+      });
+    }
+  }
+
+  function spawnFloater(text, cls, x, y) {
+    var el = document.createElement("div");
+    el.className = "floater " + cls;
+    el.textContent = text;
+    el.style.left = (x || window.innerWidth * 0.5) + "px";
+    el.style.top = (y || window.innerHeight * 0.4) + "px";
+    document.body.appendChild(el);
+    setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 1060);
+  }
+
+  function triggerShake() {
+    var root = document.getElementById("app-root");
+    if (!root) return;
+    root.classList.remove("shake-anim");
+    void root.offsetWidth;
+    root.classList.add("shake-anim");
+  }
+
+  /* =========================================================================
+     2. PROCEDURAL SVG GENERATORS (PASS 2)
+     ========================================================================= */
+  function hashSeed(str) {
+    var s = String(str || "vampire");
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function svgPortrait(seed, size) {
+    var sz = size || 48;
+    var h = hashSeed(seed);
+    var p = function(sh, mod) { return ((h >>> sh) ^ (h * (sh + 3))) % mod; };
+
+    var bgPal = [
+      ["#2a0818", "#0b0710", "#e11d48"],
+      ["#1f1035", "#090712", "#a855f7"],
+      ["#291a08", "#0c0906", "#eab308"],
+      ["#0c2233", "#070b12", "#38bdf8"],
+      ["#2d0b0b", "#0a0507", "#f43f5e"]
+    ][p(1, 5)];
+    var skinPal = ["#e7d5cc", "#d6c3c9", "#cbb8b0", "#b8a9b8", "#dfd7d2"][p(3, 5)];
+    var skinShade = ["#bca399", "#a68e98", "#99837b", "#867788", "#ada29d"][p(3, 5)];
+    var hairCol = ["#141118", "#27101c", "#d4d4dc", "#3a0d16", "#1d1b26"][p(5, 5)];
+    var eyeCol = ["#ff1e56", "#facc15", "#c084fc", "#38bdf8", "#34d399"][p(7, 5)];
+    var cloakCol = ["#3b0718", "#1c192b", "#2d0b0e", "#17202a", "#321325"][p(9, 5)];
+    var trimCol = ["#eab308", "#e11d48", "#94a3b8", "#c084fc", "#f97316"][p(11, 5)];
+    var hairStyle = p(13, 4);
+    var collarStyle = p(15, 3);
+    var gid = "vp_" + (h % 999983) + "_" + sz;
+
+    var collar = collarStyle === 0
+      ? '<polygon points="10,64 16,35 26,47 38,47 48,35 54,64" fill="' + cloakCol + '" stroke="' + trimCol + '" stroke-width="1.2"/>'
+      : collarStyle === 1
+      ? '<path d="M8,64 Q14,34 25,45 L39,45 Q50,34 56,64 Z" fill="' + cloakCol + '" stroke="' + trimCol + '" stroke-width="1.2"/>'
+      : '<polygon points="8,64 13,40 23,46 41,46 51,40 56,64" fill="' + cloakCol + '" stroke="' + trimCol + '" stroke-width="1.2"/><circle cx="32" cy="52" r="3.2" fill="' + eyeCol + '" stroke="' + trimCol + '" stroke-width="1"/>';
+
+    var backHair = (hairStyle === 1 || hairStyle === 2)
+      ? '<path d="M16,24 Q13,44 18,54 L46,54 Q51,44 48,24 Z" fill="' + hairCol + '"/>' : '';
+
+    var frontHair = hairStyle === 0
+      ? '<path d="M18,26 Q19,11 32,11 Q45,11 46,26 Q42,18 35,20 L32,26 L29,20 Q22,18 18,26 Z" fill="' + hairCol + '"/>'
+      : hairStyle === 1
+      ? '<path d="M16,28 Q16,10 32,10 Q48,10 48,28 Q45,19 38,21 L32,24 L26,21 Q19,19 16,28 Z" fill="' + hairCol + '"/>'
+      : hairStyle === 2
+      ? '<path d="M14,34 Q15,9 32,8 Q49,9 50,34 L45,25 Q39,17 32,19 Q25,17 19,25 Z" fill="' + cloakCol + '" stroke="' + trimCol + '" stroke-width="1"/>'
+      : '<path d="M18,25 L21,12 L27,17 L32,10 L37,17 L43,12 L46,25 Q39,19 32,22 Q25,19 18,25 Z" fill="' + hairCol + '"/>';
+
+    var svg = '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><radialGradient id="' + gid + '" cx="50%" cy="38%" r="62%"><stop offset="0%" stop-color="' + bgPal[0] + '"/><stop offset="100%" stop-color="' + bgPal[1] + '"/></radialGradient></defs>' +
+      '<rect width="64" height="64" fill="url(#' + gid + ')"/>' +
+      '<circle cx="32" cy="30" r="24" fill="none" stroke="' + bgPal[2] + '" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.45"/>' +
+      backHair + collar +
+      '<rect x="27" y="38" width="10" height="10" rx="3" fill="' + skinShade + '"/>' +
+      '<path d="M20,23 C20,14 44,14 44,23 C44,34 39,42 32,43 C25,42 20,34 20,23 Z" fill="' + skinPal + '"/>' +
+      frontHair +
+      '<path d="M22,26 L28,27.5 M42,26 L36,27.5" stroke="' + hairCol + '" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<ellipse cx="25.5" cy="28.5" rx="2.7" ry="1.6" fill="#09090d"/>' +
+      '<ellipse cx="38.5" cy="28.5" rx="2.7" ry="1.6" fill="#09090d"/>' +
+      '<circle cx="25.5" cy="28.5" r="1.35" fill="' + eyeCol + '"/>' +
+      '<circle cx="38.5" cy="28.5" r="1.35" fill="' + eyeCol + '"/>' +
+      '<path d="M32,29 L31,33.5 L33,34" stroke="' + skinShade + '" stroke-width="1.1" fill="none"/>' +
+      '<path d="M27.5,37.5 Q32,39 36.5,37.5" stroke="#581024" stroke-width="1.5" fill="none"/>' +
+      '<polygon points="28.6,37.8 29.7,41.3 30.8,38" fill="#ffffff"/>' +
+      '<polygon points="35.4,37.8 34.3,41.3 33.2,38" fill="#ffffff"/>' +
+    '</svg>';
+    return '<span class="svg-frame ' + (sz <= 36 ? "hud-avatar" : "") + '" style="width:' + sz + 'px;height:' + sz + 'px;">' + svg + '</span>';
+  }
+
+  function svgRankCrest(rankIndex, size) {
+    var sz = size || 22;
+    var r = Math.max(0, Math.min(7, rankIndex || 0));
+    var metal = r < 2 ? "#94a3b8" : (r < 4 ? "#e11d48" : (r < 6 ? "#c084fc" : "#facc15"));
+    var core = r < 3 ? "#e11d48" : (r < 6 ? "#f43f5e" : "#fef08a");
+    var wings = r >= 3 ? '<path d="M16,24 L3,15 L7,25 L3,31 L15,31 Z M48,24 L61,15 L57,25 L61,31 L49,31 Z" fill="' + metal + '" opacity="0.88"/>' : "";
+    var crown = r >= 5 ? '<polygon points="21,13 24,5 29,11 32,3 35,11 40,5 43,13" fill="#facc15" stroke="#78350f" stroke-width="1"/>' : (r >= 2 ? '<path d="M23,11 Q32,16 41,11 Q32,7 23,11 Z" fill="' + metal + '"/>' : "");
+    var fangs = r >= 1 ? '<polygon points="23,36 25,47 28,37" fill="#f8fafc"/><polygon points="41,36 39,47 36,37" fill="#f8fafc"/>' : "";
+    var halo = r >= 6 ? '<circle cx="32" cy="32" r="28" fill="none" stroke="#facc15" stroke-width="1.4" stroke-dasharray="4 3"/>' : "";
+
+    var svg = '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">' +
+      halo + wings +
+      '<path d="M17,15 L47,15 L45,39 Q32,56 32,58 Q32,56 19,39 Z" fill="#18121e" stroke="' + metal + '" stroke-width="2.6"/>' +
+      crown +
+      '<path d="M32,19 C32,19 23,30 23,36 A9,9 0 0,0 41,36 C41,30 32,19 32,19 Z" fill="' + core + '"/>' +
+      fangs +
+      (r >= 7 ? '<polygon points="32,25 35,32 32,39 29,32" fill="#ffffff" opacity="0.9"/>' : '') +
+    '</svg>';
+    return '<span class="svg-frame crest-frame" style="width:' + sz + 'px;height:' + sz + 'px;">' + svg + '</span>';
+  }
+
+  function svgMedallion(id, tier, size) {
+    var sz = size || 42;
+    var t = Math.max(1, Math.min(5, tier || 1));
+    var accent = ["#94a3b8", "#34d399", "#60a5fa", "#c084fc", "#facc15"][t - 1];
+    var bg = ["#161822", "#0f231e", "#101e33", "#231233", "#2b1b0e"][t - 1];
+    var glyphs = {
+      ab_w1: '<path d="M14,34 Q18,16 25,11 L22,30 Z M21,36 Q25,14 33,9 L29,32 Z M28,37 Q33,17 40,13 L35,34 Z" fill="' + accent + '"/>',
+      ab_w2: '<line x1="13" y1="35" x2="36" y2="12" stroke="' + accent + '" stroke-width="3" stroke-linecap="round"/><path d="M16,25 L23,32" stroke="#f8fafc" stroke-width="2.5"/><circle cx="12" cy="36" r="2.5" fill="#e11d48"/>',
+      ab_w3: '<polygon points="36,10 17,29 14,35 20,32 39,13" fill="#e11d48" stroke="' + accent + '" stroke-width="1.2"/><line x1="16" y1="24" x2="24" y2="32" stroke="' + accent + '" stroke-width="2.5"/>',
+      ab_w4: '<line x1="15" y1="38" x2="34" y2="10" stroke="' + accent + '" stroke-width="2.4"/><path d="M27,12 Q39,11 37,23 Q32,18 27,12 Z" fill="#e11d48"/>',
+      ab_w5: '<rect x="13" y="11" width="22" height="26" rx="2.5" fill="#4c0519" stroke="' + accent + '" stroke-width="2"/><polygon points="24,16 29,24 24,32 19,24" fill="' + accent + '"/>',
+      ab_r1: '<path d="M24,10 Q12,20 13,36 L24,31 L35,36 Q36,20 24,10 Z" fill="#31102f" stroke="' + accent + '" stroke-width="2"/>',
+      ab_r2: '<path d="M14,13 L34,13 L32,29 Q24,38 24,38 Q24,38 16,29 Z" fill="#1e293b" stroke="' + accent + '" stroke-width="2"/><line x1="24" y1="15" x2="24" y2="34" stroke="' + accent + '" stroke-width="1.5"/>',
+      ab_r3: '<path d="M14,12 L34,12 L33,28 Q24,39 24,39 Q24,39 15,28 Z" fill="#7f1d1d" stroke="' + accent + '" stroke-width="2"/><circle cx="24" cy="24" r="4.5" fill="#facc15"/>',
+      ab_r4: '<path d="M10,28 Q16,13 24,16 Q32,13 38,28 L31,35 L24,27 L17,35 Z" fill="#3b0764" stroke="' + accent + '" stroke-width="1.8"/>',
+      ab_r5: '<path d="M13,11 L35,11 L34,29 Q24,40 24,40 Q24,40 14,29 Z" fill="#450a0a" stroke="#facc15" stroke-width="2.2"/><path d="M24,17 C24,17 19,24 19,27 A5,5 0 0,0 29,27 C29,24 24,17 24,17 Z" fill="#facc15"/>',
+      ab_m1: '<polygon points="15,22 17,11 22,18 26,18 31,11 33,22 24,36" fill="#334155" stroke="' + accent + '" stroke-width="1.6"/><circle cx="20" cy="24" r="1.6" fill="#e11d48"/><circle cx="28" cy="24" r="1.6" fill="#e11d48"/>',
+      ab_m2: '<path d="M24,25 L10,16 L13,27 L21,29 L24,35 L27,29 L35,27 L38,16 Z" fill="' + accent + '"/>',
+      ab_m3: '<path d="M16,35 L18,19 L24,13 L30,19 L32,35 Z" fill="#475569" stroke="' + accent + '" stroke-width="1.6"/><path d="M11,17 L18,21 M37,17 L30,21" stroke="' + accent + '" stroke-width="2"/>',
+      ab_m4: '<path d="M24,10 Q14,17 15,35 Q20,31 24,36 Q28,31 33,35 Q34,17 24,10 Z" fill="#3b0764" stroke="' + accent + '" stroke-width="1.6"/><circle cx="21" cy="21" r="1.5" fill="#38bdf8"/><circle cx="27" cy="21" r="1.5" fill="#38bdf8"/>',
+      ab_m5: '<polygon points="16,15 19,9 24,14 29,9 32,15" fill="#facc15"/><circle cx="24" cy="23" r="7" fill="#cbd5e1"/><circle cx="21.5" cy="22.5" r="1.5" fill="#e11d48"/><circle cx="26.5" cy="22.5" r="1.5" fill="#e11d48"/><path d="M15,38 Q24,28 33,38 Z" fill="#7f1d1d"/>',
+      pr_1: '<path d="M14,36 L14,22 Q24,12 34,22 L34,36 Z" fill="#334155" stroke="' + accent + '" stroke-width="1.8"/><line x1="24" y1="10" x2="24" y2="21" stroke="' + accent + '" stroke-width="2"/><line x1="20" y1="14" x2="28" y2="14" stroke="' + accent + '" stroke-width="2"/>',
+      pr_2: '<path d="M19,12 L29,12 L27,18 L32,24 L32,36 L16,36 L16,24 L21,18 Z" fill="#065f46" stroke="' + accent + '" stroke-width="1.8"/>',
+      pr_3: '<polygon points="12,23 24,13 36,23" fill="#881337" stroke="' + accent + '" stroke-width="1.5"/><rect x="15" y="23" width="18" height="13" fill="#1e1b2e" stroke="' + accent + '" stroke-width="1.5"/>',
+      pr_4: '<path d="M11,30 L37,30 L33,36 L15,36 Z" fill="#1e293b" stroke="' + accent + '" stroke-width="1.5"/><line x1="24" y1="12" x2="24" y2="30" stroke="' + accent + '" stroke-width="2"/><polygon points="24,13 34,20 24,25" fill="#e11d48"/>',
+      pr_5: '<path d="M12,24 Q24,11 36,24 L36,36 L12,36 Z" fill="#3b0764" stroke="' + accent + '" stroke-width="1.8"/><rect x="20" y="25" width="8" height="11" fill="#facc15"/>',
+      pr_6: '<polygon points="15,36 17,16 20,22 24,10 28,22 31,16 33,36" fill="#4c0519" stroke="' + accent + '" stroke-width="1.8"/>',
+      pr_7: '<path d="M15,37 L17,13 L21,13 L21,17 L27,17 L27,13 L31,13 L33,37 Z" fill="#1e293b" stroke="' + accent + '" stroke-width="1.8"/>',
+      pr_8: '<rect x="14" y="20" width="20" height="16" fill="#451a03" stroke="#facc15" stroke-width="1.8"/><polygon points="12,20 24,11 36,20" fill="#b45309" stroke="#facc15" stroke-width="1.5"/>',
+      pr_9: '<polygon points="12,37 14,18 18,22 21,11 24,17 27,11 30,22 34,18 36,37" fill="#581c87" stroke="#facc15" stroke-width="1.8"/><circle cx="24" cy="27" r="3.5" fill="#e11d48"/>'
+    };
+    var svg = '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+      '<circle cx="24" cy="24" r="22" fill="' + bg + '"/>' +
+      '<circle cx="24" cy="24" r="19" fill="none" stroke="' + accent + '" stroke-width="0.9" opacity="0.45"/>' +
+      (glyphs[id] || '<circle cx="24" cy="24" r="8" fill="' + accent + '"/>') +
+    '</svg>';
+    return '<span class="svg-frame medallion-frame med-t' + t + '" style="width:' + sz + 'px;height:' + sz + 'px;">' + svg + '</span>';
+  }
+
+  /* =========================================================================
+     3. GAME DATA TABLES (14 MISSIONS, 15 ABILITIES, 9 PROPERTIES, 16 ACHIEVEMENTS)
+     ========================================================================= */
+  var SAVE_KEY = "crimson_reign_save_v4";
+  var TIMERS = { HP_SEC: 180, EN_SEC: 240, ST_SEC: 180, UPKEEP_SEC: 3600 };
+
+  var RANKS = [
+    { lvl: 1, title: "Fledgling" },
+    { lvl: 2, title: "Nightstalker" },
+    { lvl: 4, title: "Dusk Noble" },
+    { lvl: 6, title: "Crimson Baron" },
+    { lvl: 9, title: "Blood Count" },
+    { lvl: 13, title: "Elder Archon" },
+    { lvl: 18, title: "Night Sovereign" },
+    { lvl: 24, title: "Progenitor of Night" }
+  ];
+
+  var MISSIONS = [
+    // Tier I: Nightfall Awakening (5 missions)
+    { id: "m1", tier: 1, name: "Feed in the Fog", desc: "Prey upon careless wanderers along the moonlit docks.", en: 2, cashMin: 80, cashMax: 140, xp: 10, req: null },
+    { id: "m2", tier: 1, name: "Rob the Mortuary", desc: "Plunder ancient silver and embalming vials from the vaults.", en: 4, cashMin: 180, cashMax: 290, xp: 19, req: { id: "ab_w1", qty: 1 } },
+    { id: "m3", tier: 1, name: "Silence the Watchmen", desc: "Eliminate mortal investigators sniffing near your crypt.", en: 5, cashMin: 280, cashMax: 440, xp: 28, req: { id: "ab_r1", qty: 1 } },
+    { id: "m4", tier: 1, name: "Raid the Apothecary", desc: "Seize rare blood elixirs from the night chemist.", en: 7, cashMin: 430, cashMax: 660, xp: 38, req: { id: "ab_m1", qty: 1 } },
+    { id: "m5", tier: 1, name: "Blood Tithe of Old Quarter", desc: "Assert nocturnal dominion over the cobblestone slums.", en: 8, cashMin: 580, cashMax: 890, xp: 48, req: { id: "ab_w1", qty: 2 } },
+    // Tier II: Crimson Aristocracy (5 missions)
+    { id: "m6", tier: 2, name: "Infiltrate the Masquerade", desc: "Siphon wealth from decadent mortal nobility.", en: 10, cashMin: 820, cashMax: 1240, xp: 60, req: { id: "ab_w2", qty: 1 } },
+    { id: "m7", tier: 2, name: "Ambush Hunter Convoy", desc: "Intercept silver-armed inquisitors on the mountain pass.", en: 12, cashMin: 1180, cashMax: 1750, xp: 78, req: { id: "ab_r2", qty: 1 } },
+    { id: "m8", tier: 2, name: "Extort the Guildmasters", desc: "Force the merchant syndicate to pay nightly blood tithes.", en: 15, cashMin: 1720, cashMax: 2500, xp: 100, req: { id: "ab_m2", qty: 1 } },
+    { id: "m9", tier: 2, name: "Corrupt the High Magistrate", desc: "Bind the city's supreme judge under nocturnal thralldom.", en: 18, cashMin: 2350, cashMax: 3400, xp: 124, req: { id: "ab_w3", qty: 1 } },
+    { id: "m10", tier: 2, name: "Sack the Silver Treasury", desc: "Breach the royal vault under cover of a blood eclipse.", en: 20, cashMin: 3000, cashMax: 4300, xp: 146, req: { id: "ab_r3", qty: 1 } },
+    // Tier III: Blood Moon Ascendancy (4 missions)
+    { id: "m11", tier: 3, name: "Subjugate Rival Coven", desc: "Force a lesser bloodline to swear fealty under the blood moon.", en: 23, cashMin: 3900, cashMax: 5600, xp: 172, req: { id: "ab_m3", qty: 1 } },
+    { id: "m12", tier: 3, name: "Storm the Grand Cathedral", desc: "Shatter the consecrated vaults of the High Order.", en: 26, cashMin: 5400, cashMax: 7800, xp: 205, req: { id: "ab_w4", qty: 1 } },
+    { id: "m13", tier: 3, name: "Usurp the Elder Conclave", desc: "Overthrow the ancient councilors in obsidian chambers.", en: 30, cashMin: 7400, cashMax: 10600, xp: 245, req: { id: "ab_r4", qty: 1 } },
+    { id: "m14", tier: 3, name: "Blood Moon Apotheosis", desc: "Perform the forbidden ritual of eternal nocturnal dominion.", en: 35, cashMin: 9800, cashMax: 14200, xp: 295, req: { id: "ab_m4", qty: 1 } }
+  ];
+
+  var ABILITIES = [
+    // Weapons & Powers
+    { id: "ab_w1", tier: 1, cat: "weapon", name: "Feral Claws", atk: 4, def: 1, price: 200, upkeep: 0 },
+    { id: "ab_w2", tier: 2, cat: "weapon", name: "Crimson Rapier", atk: 8, def: 2, price: 850, upkeep: 10 },
+    { id: "ab_w3", tier: 3, cat: "weapon", name: "Obsidian Fang Blade", atk: 15, def: 4, price: 2500, upkeep: 30 },
+    { id: "ab_w4", tier: 4, cat: "weapon", name: "Soulreaver Halberd", atk: 24, def: 7, price: 7800, upkeep: 95 },
+    { id: "ab_w5", tier: 5, cat: "weapon", name: "Blood Moon Grimoire", atk: 38, def: 12, price: 22000, upkeep: 230 },
+    // Relics & Armor
+    { id: "ab_r1", tier: 1, cat: "relic", name: "Shadow Shroud", atk: 1, def: 4, price: 220, upkeep: 0 },
+    { id: "ab_r2", tier: 2, cat: "relic", name: "Gargoyle Mail", atk: 2, def: 8, price: 900, upkeep: 12 },
+    { id: "ab_r3", tier: 3, cat: "relic", name: "Crimson Carapace", atk: 4, def: 16, price: 2700, upkeep: 35 },
+    { id: "ab_r4", tier: 4, cat: "relic", name: "Mantle of Dusk", atk: 7, def: 25, price: 8400, upkeep: 105 },
+    { id: "ab_r5", tier: 5, cat: "relic", name: "Aegis of Cain", atk: 11, def: 40, price: 24000, upkeep: 250 },
+    // Minions
+    { id: "ab_m1", tier: 1, cat: "minion", name: "Dire Blood Hound", atk: 3, def: 3, price: 320, upkeep: 5 },
+    { id: "ab_m2", tier: 2, cat: "minion", name: "Nocturnal Familiar", atk: 6, def: 6, price: 1150, upkeep: 15 },
+    { id: "ab_m3", tier: 3, cat: "minion", name: "Stone Gargoyle", atk: 11, def: 11, price: 3300, upkeep: 45 },
+    { id: "ab_m4", tier: 4, cat: "minion", name: "Abyssal Wraith", atk: 18, def: 18, price: 9800, upkeep: 125 },
+    { id: "ab_m5", tier: 5, cat: "minion", name: "Ancient Nosferatu Lord", atk: 28, def: 28, price: 28000, upkeep: 300 }
+  ];
+
+  var PROPERTIES = [
+    { id: "pr_1", tier: 1, name: "Abandoned Crypt", basePrice: 400, income: 35 },
+    { id: "pr_2", tier: 1, name: "Nocturnal Apothecary", basePrice: 1400, income: 115 },
+    { id: "pr_3", tier: 2, name: "Underground Blood Club", basePrice: 4500, income: 350 },
+    { id: "pr_4", tier: 2, name: "Smuggler's Harbor", basePrice: 14000, income: 1020 },
+    { id: "pr_5", tier: 3, name: "Gothic Opera House", basePrice: 42000, income: 2900 },
+    { id: "pr_6", tier: 3, name: "Sanguine Cathedral", basePrice: 125000, income: 8200 },
+    { id: "pr_7", tier: 4, name: "Dreadspire Fortress", basePrice: 360000, income: 22500 },
+    { id: "pr_8", tier: 4, name: "Crimson Bank Syndicate", basePrice: 720000, income: 44000 },
+    { id: "pr_9", tier: 5, name: "Elder Council Citadel", basePrice: 1350000, income: 82000 }
+  ];
+
+  var STATIC_COVEN_CODES = { "NOSFERATU": 2, "CRIMSON7": 2, "DRACULA": 1 };
+
+  var ACHIEVEMENTS = [
+    { id: "ac_m10", cat: "Missions", name: "Creature of the Night", desc: "Complete 10 Missions", stat: "missions", target: 10, rewardType: "sp", reward: 2 },
+    { id: "ac_m50", cat: "Missions", name: "Shadow Sovereign", desc: "Complete 50 Missions", stat: "missions", target: 50, rewardType: "sp", reward: 4 },
+    { id: "ac_m150", cat: "Missions", name: "Eternal Stalker", desc: "Complete 150 Missions", stat: "missions", target: 150, rewardType: "cash", reward: 15000 },
+    { id: "ac_w1", cat: "Combat", name: "First Blood", desc: "Win 1 Rival Fight", stat: "wins", target: 1, rewardType: "sp", reward: 2 },
+    { id: "ac_w20", cat: "Combat", name: "Crimson Duelist", desc: "Win 20 Rival Fights", stat: "wins", target: 20, rewardType: "sp", reward: 4 },
+    { id: "ac_w75", cat: "Combat", name: "Scourge of Rivals", desc: "Win 75 Rival Fights", stat: "wins", target: 75, rewardType: "cash", reward: 20000 },
+    { id: "ac_b1", cat: "Hit List", name: "Blood Hired", desc: "Claim 1 Hit List Bounty", stat: "bounties", target: 1, rewardType: "cash", reward: 2500 },
+    { id: "ac_b5", cat: "Hit List", name: "Sanctioned Reaper", desc: "Claim 5 Hit List Bounties", stat: "bounties", target: 5, rewardType: "sp", reward: 3 },
+    { id: "ac_p5", cat: "Dominion", name: "Crypt Landlord", desc: "Own 5 Dominion Properties", stat: "props", target: 5, rewardType: "cash", reward: 3000 },
+    { id: "ac_p20", cat: "Dominion", name: "Nocturnal Baron", desc: "Own 20 Dominion Properties", stat: "props", target: 20, rewardType: "sp", reward: 4 },
+    { id: "ac_c10", cat: "Coven", name: "Growing Coven", desc: "Reach Clan Size 10", stat: "clan", target: 10, rewardType: "sp", reward: 3 },
+    { id: "ac_c25", cat: "Coven", name: "Legion of Night", desc: "Reach Clan Size 25", stat: "clan", target: 25, rewardType: "cash", reward: 18000 },
+    { id: "ac_v10k", cat: "Wealth", name: "Vault Keeper", desc: "Hold $10,000 in Vault", stat: "vault", target: 10000, rewardType: "sp", reward: 2 },
+    { id: "ac_v50k", cat: "Wealth", name: "Crimson Hoarder", desc: "Hold $50,000 in Vault", stat: "vault", target: 50000, rewardType: "sp", reward: 4 },
+    { id: "ac_l5", cat: "Ascendancy", name: "Blood Ascendant", desc: "Reach Level 5", stat: "level", target: 5, rewardType: "sp", reward: 2 },
+    { id: "ac_l12", cat: "Ascendancy", name: "Elder Bloodline", desc: "Reach Level 12", stat: "level", target: 12, rewardType: "sp", reward: 5 }
+  ];
+
+  var RIVAL_FIRST = ["Cassian", "Lilith", "Malakor", "Seraphina", "Dorian", "Vespera", "Lucien", "Carmilla", "Orlok", "Draven", "Selene", "Valerius"];
+  var RIVAL_LAST = ["von Carstein", "Nocturne", "Bloodworth", "Bathory", "Shadowmere", "Ravencroft", "Kain", "Duskwalker", "Grimm", "Sanguine"];
+
+  /* =========================================================================
+     4. PERSISTENT STATE & MIGRATION
+     ========================================================================= */
+  function defaultState() {
+    var now = Date.now();
+    return {
+      name: "Lord Vladislav",
+      avatarSeed: 0,
+      level: 1,
+      xp: 0,
+      cash: 500,
+      vault: 0,
+      hp: 100, maxHp: 100,
+      en: 20, maxEn: 20,
+      st: 5, maxSt: 5,
+      baseAtk: 5,
+      baseDef: 5,
+      sp: 0,
+      clanSize: 5,
+      covenRoster: ["Lady Carmilla", "Baron Orlok", "Vespera Dusk", "Sir Dorian"],
+      myCovenCode: "VLAD-" + Math.floor(1000 + Math.random() * 9000),
+      muted: false,
+      ts: { hp: now, en: now, st: now, upkeep: now, bountyRefresh: 0 },
+      abilities: {},
+      properties: {},
+      mastery: {},
+      achievements: {},
+      redeemedCodes: {},
+      stats: { missions: 0, wins: 0, losses: 0, stolen: 0, bounties: 0 },
+      postedBounties: [],
+      log: ["Awakened beneath the crimson moon."]
+    };
+  }
+
+  var state = defaultState();
+  var ui = {
+    tab: "missions",
+    tier: 1,
+    toast: null,
+    battleResult: null,
+    rivals: [],
+    bountyTargets: [],
+    bountyPrefill: "",
+    confirmReset: false
+  };
+
+  function safeInt(value, fallback, min, max) {
+    var n = Number(value);
+    if (!Number.isFinite(n)) n = fallback;
+    n = Math.floor(n);
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function normalizeState(parsed) {
+    var def = defaultState();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return def;
+    var out = Object.assign({}, def);
+    out.name = typeof parsed.name === "string" ? parsed.name.trim().slice(0, 24) || def.name : def.name;
+    out.avatarSeed = safeInt(parsed.avatarSeed, 0, 0, 999999);
+    out.level = safeInt(parsed.level, 1, 1, 1000000);
+    out.xp = safeInt(parsed.xp, 0, 0, 1000000000000);
+    out.cash = safeInt(parsed.cash, def.cash, 0, 1000000000000);
+    out.vault = safeInt(parsed.vault, 0, 0, 1000000000000);
+    out.maxHp = safeInt(parsed.maxHp, def.maxHp, 1, 1000000000);
+    out.hp = safeInt(parsed.hp, def.hp, 0, out.maxHp);
+    out.maxEn = safeInt(parsed.maxEn, def.maxEn, 1, 1000000000);
+    out.en = safeInt(parsed.en, def.en, 0, out.maxEn);
+    out.maxSt = safeInt(parsed.maxSt, def.maxSt, 1, 1000000000);
+    out.st = safeInt(parsed.st, def.st, 0, out.maxSt);
+    out.baseAtk = safeInt(parsed.baseAtk, def.baseAtk, 0, 1000000000);
+    out.baseDef = safeInt(parsed.baseDef, def.baseDef, 0, 1000000000);
+    out.sp = safeInt(parsed.sp, 0, 0, 1000000000);
+    out.clanSize = safeInt(parsed.clanSize, def.clanSize, 1, 1000000);
+    out.myCovenCode = typeof parsed.myCovenCode === "string" ? parsed.myCovenCode.slice(0, 32) : def.myCovenCode;
+    out.muted = Boolean(parsed.muted);
+
+    var now = Date.now();
+    var srcTs = parsed.ts && typeof parsed.ts === "object" ? parsed.ts : {};
+    out.ts = {};
+    ["hp", "en", "st", "upkeep", "bountyRefresh"].forEach(function(k) {
+      var fallback = k === "bountyRefresh" ? 0 : now;
+      out.ts[k] = safeInt(srcTs[k], fallback, 0, now);
+    });
+
+    out.abilities = {};
+    ABILITIES.forEach(function(a) { out.abilities[a.id] = safeInt(parsed.abilities && parsed.abilities[a.id], 0, 0, 1000000); });
+    out.properties = {};
+    PROPERTIES.forEach(function(prop) { out.properties[prop.id] = safeInt(parsed.properties && parsed.properties[prop.id], 0, 0, 1000000); });
+    out.mastery = {};
+    MISSIONS.forEach(function(m) {
+      var item = parsed.mastery && parsed.mastery[m.id];
+      out.mastery[m.id] = {
+        stars: safeInt(item && item.stars, 0, 0, 3),
+        runs: safeInt(item && item.runs, 0, 0, 1000000)
+      };
+    });
+    out.achievements = {};
+    ACHIEVEMENTS.forEach(function(a) { out.achievements[a.id] = Boolean(parsed.achievements && parsed.achievements[a.id]); });
+    out.redeemedCodes = {};
+    if (parsed.redeemedCodes && typeof parsed.redeemedCodes === "object") {
+      Object.keys(parsed.redeemedCodes).slice(0, 500).forEach(function(k) {
+        if (/^[A-Z0-9-]{1,32}$/.test(k) && parsed.redeemedCodes[k]) out.redeemedCodes[k] = true;
+      });
+    }
+    out.stats = {};
+    ["missions", "wins", "losses", "stolen", "bounties"].forEach(function(k) {
+      out.stats[k] = safeInt(parsed.stats && parsed.stats[k], 0, 0, 1000000000000);
+    });
+    out.covenRoster = Array.isArray(parsed.covenRoster)
+      ? parsed.covenRoster.filter(function(n) { return typeof n === "string"; }).slice(0, 24).map(function(n) { return n.slice(0, 40); })
+      : def.covenRoster;
+    out.postedBounties = Array.isArray(parsed.postedBounties) ? parsed.postedBounties.slice(0, 100).filter(function(b) {
+      return b && typeof b.target === "string" && Number.isFinite(Number(b.payout)) && Number.isFinite(Number(b.resolveAt));
+    }).map(function(b) {
+      return { target: b.target.slice(0, 26), payout: safeInt(b.payout, 0, 0, 1000000000000), resolveAt: safeInt(b.resolveAt, now, 0, now + 31536000000) };
+    }) : [];
+    out.log = Array.isArray(parsed.log) ? parsed.log.filter(function(x) { return typeof x === "string"; }).slice(0, 18).map(function(x) { return x.slice(0, 240); }) : def.log;
+    return out;
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem("crimson_reign_save");
+      if (!raw) return;
+      state = normalizeState(JSON.parse(raw));
+      saveState();
+    } catch (e) {
+      state = defaultState();
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function addLog(msg) {
+    var d = new Date();
+    var hh = String(d.getHours()).padStart(2, "0");
+    var mm = String(d.getMinutes()).padStart(2, "0");
+    state.log.unshift("[" + hh + ":" + mm + "] " + msg);
+    if (state.log.length > 18) state.log.length = 18;
+  }
+
+  function setToast(type, text) { ui.toast = { type: type, text: text }; }
+
+  /* =========================================================================
+     5. CORE ENGINE, TIMERS & CALCULATIONS
+     ========================================================================= */
+  function xpNeeded(lvl) { return 50 + (lvl - 1) * 35; }
+  function getRankIndex() {
+    var idx = 0;
+    for (var i = 0; i < RANKS.length; i++) if (state.level >= RANKS[i].lvl) idx = i;
+    return idx;
+  }
+  function getRankTitle() { return RANKS[getRankIndex()].title; }
+  function getPlayerSeed() { return state.name + "#" + (state.avatarSeed || 0); }
+  function fmtNum(n) { return Math.floor(n).toLocaleString(); }
+  function fmtTime(sec) {
+    var s = Math.max(0, Math.floor(sec));
+    return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  }
+  function esc(str) {
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function getCombatStats() {
+    var cats = ["weapon", "relic", "minion"];
+    var gearAtk = 0, gearDef = 0, catSummary = {};
+    for (var c = 0; c < cats.length; c++) {
+      var cat = cats[c];
+      var items = ABILITIES.filter(function(a) { return a.cat === cat; });
+      var pool = [], totalOwned = 0;
+      for (var i = 0; i < items.length; i++) {
+        var qty = state.abilities[items[i].id] || 0;
+        totalOwned += qty;
+        for (var q = 0; q < qty; q++) pool.push(items[i]);
+      }
+      pool.sort(function(a, b) { return (b.atk + b.def) - (a.atk + a.def); });
+      var activeCount = Math.min(state.clanSize, pool.length);
+      for (var k = 0; k < activeCount; k++) { gearAtk += pool[k].atk; gearDef += pool[k].def; }
+      catSummary[cat] = { active: activeCount, owned: totalOwned };
+    }
+    return { totalAtk: state.baseAtk + gearAtk, totalDef: state.baseDef + gearDef, gearAtk: gearAtk, gearDef: gearDef, cats: catSummary };
+  }
+
+  function getCashflow() {
+    var gross = 0, upkeep = 0;
+    for (var i = 0; i < PROPERTIES.length; i++) gross += (state.properties[PROPERTIES[i].id] || 0) * PROPERTIES[i].income;
+    for (var j = 0; j < ABILITIES.length; j++) upkeep += (state.abilities[ABILITIES[j].id] || 0) * ABILITIES[j].upkeep;
+    return { income: gross, upkeep: upkeep, net: gross - upkeep };
+  }
+
+  function getPropPrice(p, owned) { return Math.round(p.basePrice * Math.pow(1.10, owned)); }
+  function getPropBulkPrice(p, owned, qty) {
+    var sum = 0;
+    for (var i = 0; i < qty; i++) sum += getPropPrice(p, owned + i);
+    return sum;
+  }
+  function getTotalProps() {
+    var sum = 0;
+    for (var i = 0; i < PROPERTIES.length; i++) sum += (state.properties[PROPERTIES[i].id] || 0);
+    return sum;
+  }
+
+  function processTimers() {
+    var now = Date.now();
+    var changed = false;
+
+    if (state.hp < state.maxHp) {
+      var hpTicks = Math.floor(Math.floor((now - state.ts.hp) / 1000) / TIMERS.HP_SEC);
+      if (hpTicks > 0) {
+        state.hp = Math.min(state.maxHp, state.hp + hpTicks);
+        state.ts.hp += hpTicks * TIMERS.HP_SEC * 1000;
+        if (state.hp >= state.maxHp) state.ts.hp = now;
+        changed = true;
+      }
+    } else { state.ts.hp = now; }
+
+    if (state.en < state.maxEn) {
+      var enTicks = Math.floor(Math.floor((now - state.ts.en) / 1000) / TIMERS.EN_SEC);
+      if (enTicks > 0) {
+        state.en = Math.min(state.maxEn, state.en + enTicks);
+        state.ts.en += enTicks * TIMERS.EN_SEC * 1000;
+        if (state.en >= state.maxEn) state.ts.en = now;
+        changed = true;
+      }
+    } else { state.ts.en = now; }
+
+    if (state.st < state.maxSt) {
+      var stTicks = Math.floor(Math.floor((now - state.ts.st) / 1000) / TIMERS.ST_SEC);
+      if (stTicks > 0) {
+        state.st = Math.min(state.maxSt, state.st + stTicks);
+        state.ts.st += stTicks * TIMERS.ST_SEC * 1000;
+        if (state.st >= state.maxSt) state.ts.st = now;
+        changed = true;
+      }
+    } else { state.ts.st = now; }
+
+    var upCycles = Math.floor(Math.floor((now - state.ts.upkeep) / 1000) / TIMERS.UPKEEP_SEC);
+    if (upCycles > 0) {
+      var flow = getCashflow();
+      var delta = flow.net * upCycles;
+      if (delta >= 0) {
+        state.cash += delta;
+        if (delta > 0) addLog("Collected $" + fmtNum(delta) + " net Dominion income (" + upCycles + "h).");
+      } else {
+        var owed = Math.abs(delta);
+        if (state.cash >= owed) state.cash -= owed;
+        else { var rem = owed - state.cash; state.cash = 0; state.vault = Math.max(0, state.vault - rem); }
+        addLog("Paid $" + fmtNum(owed) + " ability upkeep (" + upCycles + "h).");
+      }
+      state.ts.upkeep += upCycles * TIMERS.UPKEEP_SEC * 1000;
+      changed = true;
+    }
+
+    if (ui.bountyTargets.length > 0 && ui.bountyTargets.some(function(b) { return b.expiresAt <= now; })) {
+      generateBounties();
+      changed = true;
+    }
+
+    if (state.postedBounties.length > 0) {
+      var remBounties = [];
+      for (var i = 0; i < state.postedBounties.length; i++) {
+        var pb = state.postedBounties[i];
+        if (now >= pb.resolveAt) {
+          addLog("Shadow Hunters eliminated contract target: " + pb.target + " ($" + fmtNum(pb.payout) + ").");
+          setToast("gold", "Contract Fulfilled: " + pb.target + " was eliminated by Shadow Hunters!");
+          changed = true;
+        } else { remBounties.push(pb); }
+      }
+      state.postedBounties = remBounties;
+    }
+
+    if (changed) saveState();
+    return changed;
+  }
+
+  function checkLevelUp(cx, cy) {
+    var leveled = 0;
+    while (state.xp >= xpNeeded(state.level)) {
+      state.xp -= xpNeeded(state.level);
+      state.level += 1;
+      state.sp += 5;
+      state.hp = state.maxHp;
+      state.en = state.maxEn;
+      state.st = state.maxSt;
+      leveled++;
+    }
+    if (leveled > 0) {
+      playSfx("level");
+      triggerVfx("level", cx, cy);
+      spawnFloater("LEVEL " + state.level + "!", "fl-gold", cx, (cy || 300) - 24);
+      addLog("Ascended to Level " + state.level + "! Full refill + " + (leveled * 5) + " Skill Points.");
+      setToast("gold", "LEVEL UP! Reached Level " + state.level + " (+" + (leveled * 5) + " SP & Full Refill)!");
+      generateRivals();
+      generateBounties();
+    }
+  }
+
+  function generateRivals() {
+    var cs = getCombatStats();
+    var avg = (cs.totalAtk + cs.totalDef) / 2;
+    var list = [];
+    for (var i = 0; i < 7; i++) {
+      var lvlOff = Math.floor(Math.random() * 5) - 2;
+      var rLvl = Math.max(1, state.level + lvlOff);
+      var scale = 0.70 + i * 0.10;
+      var name = RIVAL_FIRST[Math.floor(Math.random() * RIVAL_FIRST.length)] + " " + RIVAL_LAST[Math.floor(Math.random() * RIVAL_LAST.length)];
+      var atk = Math.max(4, Math.round(avg * scale * (0.9 + Math.random() * 0.2)));
+      var def = Math.max(4, Math.round(avg * scale * (0.9 + Math.random() * 0.2)));
+      var ratio = ((atk + def) / 2) / Math.max(1, avg);
+      var threat = ratio < 0.88 ? "Low Threat" : (ratio > 1.12 ? "High Threat" : "Even Match");
+      var threatClass = ratio < 0.88 ? "pos" : (ratio > 1.12 ? "neg" : "gold");
+      var rowClass = ratio < 0.88 ? "threat-low" : (ratio > 1.12 ? "threat-high" : "threat-even");
+      var lootMin = Math.floor((90 + rLvl * 50) * scale);
+      list.push({
+        id: "rv_" + i + "_" + Date.now(),
+        name: name, level: rLvl, clan: Math.max(1, state.clanSize + lvlOff),
+        atk: atk, def: def, threat: threat, threatClass: threatClass, rowClass: rowClass,
+        lootMin: lootMin, lootMax: Math.floor(lootMin * 1.45)
+      });
+    }
+    ui.rivals = list;
+  }
+
+  function generateBounties() {
+    var cs = getCombatStats();
+    var avg = (cs.totalAtk + cs.totalDef) / 2;
+    var now = Date.now();
+    var list = [];
+    for (var i = 0; i < 5; i++) {
+      var lvlOff = Math.floor(Math.random() * 5) - 1;
+      var bLvl = Math.max(1, state.level + lvlOff);
+      var scale = 0.82 + i * 0.12;
+      var name = RIVAL_FIRST[Math.floor(Math.random() * RIVAL_FIRST.length)] + " " + RIVAL_LAST[Math.floor(Math.random() * RIVAL_LAST.length)];
+      var atk = Math.max(6, Math.round(avg * scale));
+      var def = Math.max(6, Math.round(avg * scale));
+      var payout = Math.floor((600 + bLvl * 300) * scale);
+      var mins = 10 + Math.floor(Math.random() * 15);
+      list.push({ id: "bt_" + i + "_" + now, name: name, level: bLvl, atk: atk, def: def, payout: payout, expiresAt: now + mins * 60 * 1000 });
+    }
+    ui.bountyTargets = list;
+  }
+
+  /* =========================================================================
+     6. GAMEPLAY ACTIONS
+     ========================================================================= */
+  function runMission(id, cx, cy) {
+    processTimers();
+    var m = MISSIONS.find(function(x) { return x.id === id; });
+    if (!m) return;
+    if (m.req && (state.abilities[m.req.id] || 0) < m.req.qty) {
+      playSfx("err"); setToast("bad", "Missing required Ability for this mission."); render(); return;
+    }
+    if (state.en < m.en) {
+      playSfx("err"); setToast("bad", "Not enough Energy! Need " + m.en + " Energy."); render(); return;
+    }
+    if (state.en === state.maxEn) state.ts.en = Date.now();
+    state.en -= m.en;
+    var cash = Math.floor(Math.random() * (m.cashMax - m.cashMin + 1)) + m.cashMin;
+    state.cash += cash;
+    state.xp += m.xp;
+    state.stats.missions += 1;
+
+    var mast = state.mastery[m.id] || { stars: 0, runs: 0 };
+    var bonusMsg = "";
+    if (mast.stars < 3) {
+      mast.runs += 1;
+      var needed = (mast.stars + 1) * 5;
+      if (mast.runs >= needed) {
+        mast.stars += 1;
+        mast.runs = 0;
+        state.sp += 1;
+        bonusMsg = " ★ Mastery Star " + mast.stars + "/3 (+1 Bonus SP)!";
+      }
+    }
+    state.mastery[m.id] = mast;
+
+    playSfx("coin");
+    triggerVfx("gold", cx, cy);
+    spawnFloater("+$" + fmtNum(cash), "fl-cash", cx, cy);
+    setTimeout(function() { spawnFloater("+" + m.xp + " XP", "fl-xp", cx, (cy || 300) + 14); }, 120);
+
+    setToast("good", m.name + ": +$" + fmtNum(cash) + " Blood, +" + m.xp + " XP." + bonusMsg);
+    addLog("Completed " + m.name + " (+$" + fmtNum(cash) + ", +" + m.xp + " XP).");
+    checkLevelUp(cx, cy);
+    saveState();
+    render();
+  }
+
+  function fightRival(id, cx, cy) {
+    processTimers();
+    var r = ui.rivals.find(function(x) { return x.id === id; });
+    if (!r) return;
+    var minHp = Math.ceil(state.maxHp * 0.20);
+    if (state.hp < minHp) { playSfx("err"); setToast("bad", "Need at least " + minHp + " HP (20%) to fight."); render(); return; }
+    if (state.st < 1) { playSfx("err"); setToast("bad", "Not enough Stamina! Need 1 Stamina."); render(); return; }
+    if (state.st === state.maxSt) state.ts.st = Date.now();
+    state.st -= 1;
+
+    var cs = getCombatStats();
+    var pRoll = Math.round(cs.totalAtk * (0.88 + Math.random() * 0.24));
+    var rRoll = Math.round(r.def * (0.88 + Math.random() * 0.24));
+    var win = pRoll >= rRoll;
+
+    playSfx("hit");
+    triggerVfx("combat", cx, cy);
+    triggerShake();
+
+    if (win) {
+      var hpLoss = Math.min(state.hp - 1, Math.max(3, Math.round((r.atk / Math.max(1, cs.totalDef)) * 8)));
+      if (state.hp === state.maxHp && hpLoss > 0) state.ts.hp = Date.now();
+      state.hp = Math.max(1, state.hp - hpLoss);
+
+      var loot = Math.floor(Math.random() * (r.lootMax - r.lootMin + 1)) + r.lootMin;
+      var xpGain = Math.max(6, r.level * 5);
+      state.cash += loot;
+      state.xp += xpGain;
+      state.stats.wins += 1;
+      state.stats.stolen += loot;
+
+      spawnFloater("+$" + fmtNum(loot), "fl-cash", cx, cy);
+      setTimeout(function() { spawnFloater("-" + hpLoss + " HP", "fl-dmg", cx, (cy || 300) + 16); }, 110);
+
+      ui.battleResult = { win: true, rival: r, hpLoss: hpLoss, cashDelta: loot, xpGain: xpGain, pRoll: pRoll, rRoll: rRoll };
+      addLog("Defeated " + r.name + " (+$" + fmtNum(loot) + ", +" + xpGain + " XP).");
+      checkLevelUp(cx, cy);
+    } else {
+      var hpLoss2 = Math.min(state.hp, Math.max(8, Math.round((r.atk / Math.max(1, cs.totalDef)) * 15)));
+      if (state.hp === state.maxHp && hpLoss2 > 0) state.ts.hp = Date.now();
+      state.hp = Math.max(0, state.hp - hpLoss2);
+
+      var lostCash = Math.floor(state.cash * 0.08);
+      state.cash = Math.max(0, state.cash - lostCash);
+      state.stats.losses += 1;
+
+      spawnFloater("-" + hpLoss2 + " HP", "fl-dmg", cx, cy);
+      if (lostCash > 0) setTimeout(function() { spawnFloater("-$" + fmtNum(lostCash), "fl-dmg", cx, (cy || 300) + 16); }, 110);
+
+      ui.battleResult = { win: false, rival: r, hpLoss: hpLoss2, cashDelta: lostCash, xpGain: 0, pRoll: pRoll, rRoll: rRoll };
+      addLog("Lost duel to " + r.name + " (-" + hpLoss2 + " HP, -$" + fmtNum(lostCash) + ").");
+    }
+    saveState();
+    render();
+  }
+
+  function executeBounty(id, cx, cy) {
+    processTimers();
+    var b = ui.bountyTargets.find(function(x) { return x.id === id; });
+    if (!b) return;
+    var minHp = Math.ceil(state.maxHp * 0.20);
+    if (state.hp < minHp) { playSfx("err"); setToast("bad", "Need at least " + minHp + " HP (20%) to execute a contract."); render(); return; }
+    if (state.st < 2) { playSfx("err"); setToast("bad", "Need 2 Stamina to execute a Hit List contract."); render(); return; }
+    if (state.st === state.maxSt) state.ts.st = Date.now();
+    state.st -= 2;
+
+    var cs = getCombatStats();
+    var win = (cs.totalAtk * (0.9 + Math.random() * 0.22)) >= (b.def * (0.9 + Math.random() * 0.22));
+    playSfx("hit");
+    triggerVfx("combat", cx, cy);
+    triggerShake();
+
+    if (win) {
+      var hpLoss = Math.min(state.hp - 1, Math.max(5, Math.round((b.atk / Math.max(1, cs.totalDef)) * 10)));
+      if (state.hp === state.maxHp && hpLoss > 0) state.ts.hp = Date.now();
+      state.hp = Math.max(1, state.hp - hpLoss);
+
+      var xpGain = Math.max(10, b.level * 7);
+      state.cash += b.payout;
+      state.xp += xpGain;
+      state.stats.wins += 1;
+      state.stats.bounties += 1;
+      state.stats.stolen += b.payout;
+      ui.bountyTargets = ui.bountyTargets.filter(function(x) { return x.id !== id; });
+
+      spawnFloater("BOUNTY +$" + fmtNum(b.payout), "fl-gold", cx, cy);
+      setToast("gold", "BOUNTY CLAIMED! Eliminated " + b.name + " for +$" + fmtNum(b.payout) + " & +" + xpGain + " XP!");
+      addLog("Claimed $" + fmtNum(b.payout) + " bounty on " + b.name + ".");
+      checkLevelUp(cx, cy);
+    } else {
+      var hpLoss2 = Math.min(state.hp, 18);
+      if (state.hp === state.maxHp) state.ts.hp = Date.now();
+      state.hp = Math.max(0, state.hp - hpLoss2);
+      state.stats.losses += 1;
+      spawnFloater("-" + hpLoss2 + " HP", "fl-dmg", cx, cy);
+      setToast("bad", "Assassination failed! " + b.name + " escaped (-" + hpLoss2 + " HP).");
+    }
+    saveState();
+    render();
+  }
+
+  function postBounty(name, amount) {
+    processTimers();
+    var target = String(name || "").trim().slice(0, 26);
+    var amt = Math.floor(Number(amount) || 0);
+    if (!target) { playSfx("err"); setToast("bad", "Enter a target vampire name."); render(); return; }
+    if (amt < 1000) { playSfx("err"); setToast("bad", "Minimum bounty payout is $1,000."); render(); return; }
+    var totalCost = amt + Math.ceil(amt * 0.15);
+    if (state.cash < totalCost) {
+      playSfx("err"); setToast("bad", "Need $" + fmtNum(totalCost) + " unbanked Blood (includes 15% Guild fee)."); render(); return;
+    }
+    state.cash -= totalCost;
+    state.postedBounties.push({ target: target, payout: amt, resolveAt: Date.now() + (45000 + Math.floor(Math.random() * 45000)) });
+    ui.bountyPrefill = "";
+    playSfx("coin");
+    setToast("gold", "Posted $" + fmtNum(amt) + " bounty on " + target + " (15% Guild fee paid).");
+    addLog("Posted $" + fmtNum(amt) + " bounty on " + target + ".");
+    saveState();
+    render();
+  }
+
+  function refreshBountiesAction(instant, cx, cy) {
+    var now = Date.now();
+    var freeReady = (now - (state.ts.bountyRefresh || 0)) >= 300000;
+    if (freeReady) {
+      state.ts.bountyRefresh = now;
+      generateBounties();
+      playSfx("click");
+      setToast("gold", "Refreshed Hit List targets (Free 5-min refresh used).");
+    } else if (instant) {
+      if (state.cash < 250) { playSfx("err"); setToast("bad", "Need $250 unbanked Blood for instant refresh."); render(); return; }
+      state.cash -= 250;
+      generateBounties();
+      playSfx("coin");
+      triggerVfx("gold", cx, cy);
+      setToast("gold", "Paid $250 to scout fresh Hit List targets.");
+    }
+    saveState();
+    render();
+  }
+
+  function vaultDeposit(amount, cx, cy) {
+    processTimers();
+    var amt = Math.floor(Number(amount) || 0);
+    if (amt <= 0 || amt > state.cash) { playSfx("err"); setToast("bad", "Enter a valid Blood amount up to $" + fmtNum(state.cash) + "."); render(); return; }
+    var fee = Math.floor(amt * 0.10);
+    var net = amt - fee;
+    state.cash -= amt;
+    state.vault += net;
+    playSfx("coin");
+    triggerVfx("gold", cx, cy);
+    spawnFloater("VAULT +$" + fmtNum(net), "fl-gold", cx, cy);
+    setToast("good", "Deposited $" + fmtNum(net) + " into Vault (10% fee: $" + fmtNum(fee) + ").");
+    saveState();
+    render();
+  }
+
+  function vaultWithdraw(amount, cx, cy) {
+    processTimers();
+    var amt = Math.floor(Number(amount) || 0);
+    if (amt <= 0 || amt > state.vault) { playSfx("err"); setToast("bad", "Enter a valid Vault amount up to $" + fmtNum(state.vault) + "."); render(); return; }
+    state.vault -= amt;
+    state.cash += amt;
+    playSfx("coin");
+    spawnFloater("+$" + fmtNum(amt), "fl-cash", cx, cy);
+    setToast("good", "Withdrew $" + fmtNum(amt) + " from Vault (0% fee).");
+    saveState();
+    render();
+  }
+
+  function healFull(cx, cy) {
+    processTimers();
+    var missing = state.maxHp - state.hp;
+    if (missing <= 0) { setToast("good", "Your Health is already full."); render(); return; }
+    var cost = Math.max(25, missing * (8 + state.level * 3));
+    if (state.cash < cost) { playSfx("err"); setToast("bad", "Need $" + fmtNum(cost) + " unbanked Blood to heal."); render(); return; }
+    state.cash -= cost;
+    state.hp = state.maxHp;
+    state.ts.hp = Date.now();
+    playSfx("coin");
+    triggerVfx("heal", cx, cy);
+    spawnFloater("+" + missing + " HP", "fl-cash", cx, cy);
+    setToast("good", "Crimson Healer restored your full Health (-$" + fmtNum(cost) + ").");
+    addLog("Healed to full Health for $" + fmtNum(cost) + ".");
+    saveState();
+    render();
+  }
+
+  function buyAbility(id, qty, cx, cy) {
+    processTimers();
+    var a = ABILITIES.find(function(x) { return x.id === id; });
+    qty = safeInt(qty, 0, 1, 5);
+    if (!a) return;
+    var cost = a.price * qty;
+    if (state.cash < cost) { playSfx("err"); setToast("bad", "Need $" + fmtNum(cost) + " unbanked Blood."); render(); return; }
+    state.cash -= cost;
+    state.abilities[id] = (state.abilities[id] || 0) + qty;
+    playSfx("coin");
+    triggerVfx("gold", cx, cy);
+    spawnFloater("+" + qty + " " + a.name, "fl-gold", cx, cy);
+    setToast("good", "Acquired " + qty + "x " + a.name + " (-$" + fmtNum(cost) + ").");
+    saveState();
+    render();
+  }
+
+  function sellAbility(id) {
+    processTimers();
+    var a = ABILITIES.find(function(x) { return x.id === id; });
+    var owned = state.abilities[id] || 0;
+    if (!a || owned <= 0) return;
+    var refund = Math.floor(a.price * 0.5);
+    state.abilities[id] = owned - 1;
+    state.cash += refund;
+    playSfx("coin");
+    setToast("good", "Sold 1x " + a.name + " for $" + fmtNum(refund) + ".");
+    saveState();
+    render();
+  }
+
+  function buyProperty(id, qty, cx, cy) {
+    processTimers();
+    var p = PROPERTIES.find(function(x) { return x.id === id; });
+    qty = safeInt(qty, 0, 1, 100);
+    if (!p) return;
+    var owned = state.properties[id] || 0;
+    var cost = getPropBulkPrice(p, owned, qty);
+    if (state.cash < cost) { playSfx("err"); setToast("bad", "Need $" + fmtNum(cost) + " unbanked Blood."); render(); return; }
+    state.cash -= cost;
+    state.properties[id] = owned + qty;
+    playSfx("coin");
+    triggerVfx("gold", cx, cy);
+    spawnFloater("+$" + fmtNum(p.income * qty) + "/hr", "fl-cash", cx, cy);
+    setToast("good", "Purchased " + qty + "x " + p.name + " (-$" + fmtNum(cost) + ").");
+    saveState();
+    render();
+  }
+
+  function sellProperty(id) {
+    processTimers();
+    var p = PROPERTIES.find(function(x) { return x.id === id; });
+    var owned = state.properties[id] || 0;
+    if (!p || owned <= 0) return;
+    var refund = Math.floor(getPropPrice(p, owned - 1) * 0.5);
+    state.properties[id] = owned - 1;
+    state.cash += refund;
+    playSfx("coin");
+    setToast("good", "Sold 1x " + p.name + " for $" + fmtNum(refund) + ".");
+    saveState();
+    render();
+  }
+
+  function addRosterMembers(count) {
+    for (var i = 0; i < count; i++) {
+      var n = RIVAL_FIRST[Math.floor(Math.random() * RIVAL_FIRST.length)] + " " + RIVAL_LAST[Math.floor(Math.random() * RIVAL_LAST.length)];
+      state.covenRoster.unshift(n);
+    }
+    if (state.covenRoster.length > 24) state.covenRoster.length = 24;
+  }
+
+  function recruitCoven(type, cx, cy) {
+    processTimers();
+    if (type === "fledgling") {
+      var cashCost = 400 + state.clanSize * 180;
+      if (state.cash < cashCost || state.en < 5) {
+        playSfx("err"); setToast("bad", "Need $" + fmtNum(cashCost) + " Blood and 5 Energy."); render(); return;
+      }
+      if (state.en === state.maxEn) state.ts.en = Date.now();
+      state.cash -= cashCost;
+      state.en -= 5;
+      state.clanSize += 1;
+      addRosterMembers(1);
+      playSfx("coin");
+      triggerVfx("gold", cx, cy);
+      spawnFloater("+1 COVEN", "fl-gold", cx, cy);
+      setToast("good", "Sired a new Fledgling! Clan Size is now " + state.clanSize + ".");
+      addLog("Sired a new Fledgling (Clan Size: " + state.clanSize + ").");
+    } else if (type === "pact") {
+      if (state.sp < 2) { playSfx("err"); setToast("bad", "Need 2 Skill Points for a Dark Elder Pact."); render(); return; }
+      state.sp -= 2;
+      state.clanSize += 2;
+      addRosterMembers(2);
+      playSfx("level");
+      triggerVfx("level", cx, cy);
+      spawnFloater("+2 COVEN", "fl-gold", cx, cy);
+      setToast("gold", "Sealed Dark Pact! Clan Size increased by +2 to " + state.clanSize + ".");
+      addLog("Sealed Dark Pact (+2 Clan Size).");
+    }
+    saveState();
+    render();
+  }
+
+  function redeemCovenCode(codeRaw, cx, cy) {
+    var code = String(codeRaw || "").trim().toUpperCase();
+    if (!code) { playSfx("err"); setToast("bad", "Enter a Coven Bloodline Code."); render(); return; }
+    if (code === state.myCovenCode) { playSfx("err"); setToast("bad", "Cannot redeem your own Bloodline Code!"); render(); return; }
+    if (state.redeemedCodes[code]) { playSfx("err"); setToast("bad", "Code '" + code + "' already redeemed."); render(); return; }
+    var bonus = STATIC_COVEN_CODES[code] || (/^[A-Z0-9]{4,12}$/.test(code) ? 1 : 0);
+    if (!bonus) { playSfx("err"); setToast("bad", "Invalid Coven Code format."); render(); return; }
+    state.redeemedCodes[code] = true;
+    state.clanSize += bonus;
+    addRosterMembers(bonus);
+    playSfx("level");
+    triggerVfx("gold", cx, cy);
+    spawnFloater("+" + bonus + " COVEN", "fl-gold", cx, cy);
+    setToast("gold", "Bloodline Code '" + code + "' accepted! +" + bonus + " Clan Size.");
+    addLog("Redeemed Coven Code " + code + " (+" + bonus + " Clan Size).");
+    saveState();
+    render();
+  }
+
+  function spendSkillPoint(stat, cx, cy) {
+    if (state.sp <= 0 || ["hp", "en", "st", "atk", "def"].indexOf(stat) === -1) return;
+    state.sp -= 1;
+    if (stat === "hp") { state.maxHp += 10; state.hp += 10; }
+    else if (stat === "en") { state.maxEn += 1; state.en += 1; }
+    else if (stat === "st") { state.maxSt += 1; state.st += 1; }
+    else if (stat === "atk") { state.baseAtk += 2; }
+    else if (stat === "def") { state.baseDef += 2; }
+    playSfx("coin");
+    spawnFloater("+1 " + stat.toUpperCase(), "fl-xp", cx, cy);
+    saveState();
+    render();
+  }
+
+  function getAchProgress(ach) {
+    if (ach.stat === "missions") return state.stats.missions;
+    if (ach.stat === "wins") return state.stats.wins;
+    if (ach.stat === "bounties") return state.stats.bounties;
+    if (ach.stat === "props") return getTotalProps();
+    if (ach.stat === "clan") return state.clanSize;
+    if (ach.stat === "vault") return state.vault;
+    if (ach.stat === "level") return state.level;
+    return 0;
+  }
+
+  function claimAchievement(id, cx, cy) {
+    var ach = ACHIEVEMENTS.find(function(x) { return x.id === id; });
+    if (!ach || state.achievements[id] || getAchProgress(ach) < ach.target) return;
+    state.achievements[id] = true;
+    if (ach.rewardType === "sp") state.sp += ach.reward;
+    else state.cash += ach.reward;
+    playSfx("level");
+    triggerVfx("level", cx, cy);
+    spawnFloater("MILESTONE!", "fl-gold", cx, cy);
+    setToast("gold", "Milestone Claimed: " + ach.name + "!");
+    addLog("Claimed milestone: " + ach.name + ".");
+    saveState();
+    render();
+  }
+
+  /* =========================================================================
+     7. DECOUPLED 1-SECOND TIMER TICK
+     ========================================================================= */
+  function updateTimersOnly() {
+    var changed = processTimers();
+    var now = Date.now();
+    var hpEl = document.getElementById("t-hp");
+    var enEl = document.getElementById("t-en");
+    var stEl = document.getElementById("t-st");
+    var upEl = document.getElementById("t-upkeep");
+
+    if (hpEl) hpEl.textContent = state.hp >= state.maxHp ? "FULL" : "(" + fmtTime(Math.max(0, TIMERS.HP_SEC - ((now - state.ts.hp) / 1000))) + ")";
+    if (enEl) enEl.textContent = state.en >= state.maxEn ? "FULL" : "(" + fmtTime(Math.max(0, TIMERS.EN_SEC - ((now - state.ts.en) / 1000))) + ")";
+    if (stEl) stEl.textContent = state.st >= state.maxSt ? "FULL" : "(" + fmtTime(Math.max(0, TIMERS.ST_SEC - ((now - state.ts.st) / 1000))) + ")";
+    if (upEl) upEl.textContent = fmtTime(Math.max(0, TIMERS.UPKEEP_SEC - ((now - state.ts.upkeep) / 1000)));
+
+    var bSpans = document.querySelectorAll("[data-bounty-exp]");
+    for (var i = 0; i < bSpans.length; i++) {
+      var exp = Number(bSpans[i].getAttribute("data-bounty-exp")) || 0;
+      bSpans[i].textContent = fmtTime((exp - now) / 1000);
+    }
+
+    var refBtn = document.getElementById("btn-free-bounty-ref");
+    if (refBtn) {
+      var rem = 300 - Math.floor((now - (state.ts.bountyRefresh || 0)) / 1000);
+      if (rem <= 0) { refBtn.disabled = false; refBtn.textContent = "Free Refresh Ready"; }
+      else { refBtn.disabled = true; refBtn.textContent = "Free Refresh (" + fmtTime(rem) + ")"; }
+    }
+
+    if (changed) render();
+  }
+
+  /* =========================================================================
+     8. UI RENDERERS FOR ALL 8 TABS
+     ========================================================================= */
+  function renderHud() {
+    var flow = getCashflow();
+    var rIdx = getRankIndex();
+    document.getElementById("hud-avatar-slot").innerHTML = svgPortrait(getPlayerSeed(), 34);
+    document.getElementById("hud-crest-slot").innerHTML = svgRankCrest(rIdx, 18);
+    document.getElementById("hud-lvl").textContent = "LVL " + state.level;
+    document.getElementById("hud-name").textContent = state.name;
+    document.getElementById("hud-rank").textContent = getRankTitle();
+    document.getElementById("hud-cash").textContent = fmtNum(state.cash);
+    document.getElementById("hud-vault").textContent = fmtNum(state.vault);
+
+    var spPill = document.getElementById("hud-sp");
+    if (state.sp > 0) { spPill.style.display = "inline-block"; spPill.textContent = state.sp + " SP"; }
+    else { spPill.style.display = "none"; }
+
+    document.getElementById("btn-sfx").textContent = state.muted ? "SFX: OFF" : "SFX: ON";
+
+    var flowEl = document.getElementById("hud-flow");
+    flowEl.textContent = (flow.net >= 0 ? "+$" : "-$") + fmtNum(Math.abs(flow.net)) + "/hr";
+    flowEl.style.color = flow.net > 0 ? "var(--green)" : (flow.net < 0 ? "var(--crimson)" : "var(--muted)");
+
+    var need = xpNeeded(state.level);
+    document.getElementById("v-hp").textContent = state.hp + "/" + state.maxHp;
+    document.getElementById("v-en").textContent = state.en + "/" + state.maxEn;
+    document.getElementById("v-st").textContent = state.st + "/" + state.maxSt;
+    document.getElementById("v-xp").textContent = state.xp + "/" + need;
+
+    document.getElementById("b-hp").style.width = Math.min(100, (state.hp / state.maxHp) * 100) + "%";
+    document.getElementById("b-en").style.width = Math.min(100, (state.en / state.maxEn) * 100) + "%";
+    document.getElementById("b-st").style.width = Math.min(100, (state.st / state.maxSt) * 100) + "%";
+    document.getElementById("b-xp").style.width = Math.min(100, (state.xp / need) * 100) + "%";
+  }
+
+  function renderNav() {
+    var readyAch = ACHIEVEMENTS.filter(function(a) { return !state.achievements[a.id] && getAchProgress(a) >= a.target; }).length;
+    var profBadge = state.sp > 0 ? (state.sp + " SP") : (readyAch > 0 ? (readyAch + "★") : "");
+    var tabs = [
+      { id: "missions", label: "Missions" },
+      { id: "fight", label: "Fight" },
+      { id: "hitlist", label: "Hit List", badge: ui.bountyTargets.length },
+      { id: "abilities", label: "Abilities" },
+      { id: "dominion", label: "Dominion" },
+      { id: "coven", label: "Coven", badge: state.clanSize },
+      { id: "sanctuary", label: "Sanctuary" },
+      { id: "profile", label: "Profile", badge: profBadge }
+    ];
+    document.getElementById("nav-tabs").innerHTML = tabs.map(function(t) {
+      return '<button class="tab-btn ' + (ui.tab === t.id ? "active" : "") + '" data-tab="' + t.id + '">' +
+        t.label + (t.badge ? '<span class="badge-dot">' + t.badge + '</span>' : '') + '</button>';
+    }).join("");
+  }
+
+  function renderToast() {
+    var slot = document.getElementById("toast-slot");
+    if (!ui.toast) { slot.innerHTML = ""; return; }
+    slot.innerHTML = '<div class="toast ' + ui.toast.type + '"><span>' + esc(ui.toast.text) + '</span>' +
+      '<button class="btn btn-sec" style="padding:2px 8px;min-height:26px;" data-action="close-toast">✕</button></div>';
+  }
+
+  /* TAB 1: MISSIONS */
+  function renderMissionsTab() {
+    var tiers = [
+      { id: 1, name: "Tier I: Nightfall Awakening", unlock: 1 },
+      { id: 2, name: "Tier II: Crimson Aristocracy", unlock: 4 },
+      { id: 3, name: "Tier III: Blood Moon Ascendancy", unlock: 8 }
+    ];
+    var html = '<div class="card"><div class="sub-tabs">';
+    for (var i = 0; i < tiers.length; i++) {
+      var t = tiers[i];
+      var locked = state.level < t.unlock;
+      html += '<button class="sub-btn ' + (ui.tier === t.id ? "active" : "") + '" data-tier="' + t.id + '">' +
+        t.name + (locked ? " (Lvl " + t.unlock + ")" : "") + '</button>';
+    }
+    html += '</div>';
+
+    var curTier = tiers.find(function(x) { return x.id === ui.tier; });
+    if (state.level < curTier.unlock) {
+      return html + '<div class="item-row"><div><strong>Locked Tier:</strong> Reach Level ' + curTier.unlock + ' to unlock these missions.</div></div></div>';
+    }
+
+    var list = MISSIONS.filter(function(m) { return m.tier === ui.tier; });
+    for (var j = 0; j < list.length; j++) {
+      var m = list[j];
+      var reqMet = true, reqTag = "";
+      if (m.req) {
+        var ab = ABILITIES.find(function(a) { return a.id === m.req.id; });
+        var have = state.abilities[m.req.id] || 0;
+        reqMet = have >= m.req.qty;
+        reqTag = '<span class="tag ' + (reqMet ? "pos" : "neg") + '">Req: ' + m.req.qty + 'x ' + esc(ab.name) + ' (' + have + '/' + m.req.qty + ')</span>';
+      }
+      var mast = state.mastery[m.id] || { stars: 0, runs: 0 };
+      var starsStr = (mast.stars >= 1 ? "★" : "☆") + (mast.stars >= 2 ? "★" : "☆") + (mast.stars >= 3 ? "★" : "☆");
+      var needed = (mast.stars + 1) * 5;
+      var pct = mast.stars >= 3 ? 100 : Math.min(100, Math.round((mast.runs / needed) * 100));
+      var canRun = reqMet && state.en >= m.en;
+
+      html += '<div class="item-row tier-' + m.tier + '">' +
+        '<div class="item-info">' +
+          '<div class="item-name">' + esc(m.name) + ' <span class="stars">' + starsStr + '</span> <span class="sub">(' + (mast.stars >= 3 ? "MAXED" : mast.runs + "/" + needed + " to next ★") + ')</span></div>' +
+          '<div class="sub">' + esc(m.desc) + '</div>' +
+          '<div class="mini-bar"><div class="mini-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="tags">' +
+            '<span class="tag gold">+$' + fmtNum(m.cashMin) + '–$' + fmtNum(m.cashMax) + '</span>' +
+            '<span class="tag blue">+' + m.xp + ' XP</span>' +
+            '<span class="tag">-' + m.en + ' Energy</span>' +
+            reqTag +
+          '</div>' +
+        '</div>' +
+        '<button class="btn" data-run-mission="' + m.id + '" ' + (canRun ? "" : "disabled") + '>Execute (-' + m.en + ' EN)</button>' +
+      '</div>';
+    }
+    return html + '</div>';
+  }
+
+  /* TAB 2: FIGHT */
+  function renderFightTab() {
+    var cs = getCombatStats();
+    var minHp = Math.ceil(state.maxHp * 0.20);
+    var lowHp = state.hp < minHp;
+    var totalFights = state.stats.wins + state.stats.losses;
+    var winRate = totalFights > 0 ? Math.round((state.stats.wins / totalFights) * 100) : 0;
+
+    var html = '<div class="card">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title">Crimson Arena — AI Rivals</div>' +
+        '<div class="sub">Clan Cap: ' + state.clanSize + ' &bull; Active ATK: <strong>' + cs.totalAtk + '</strong> &bull; Active DEF: <strong>' + cs.totalDef + '</strong> &bull; Record: ' + state.stats.wins + 'W/' + state.stats.losses + 'L (' + winRate + '%)</div></div>' +
+        '<button class="btn btn-sec" data-action="scout-rivals">Scout Rivals</button>' +
+      '</div>';
+
+    if (lowHp) {
+      html += '<div class="item-row threat-high">' +
+        '<div><strong style="color:var(--crimson);">Critical Health (' + state.hp + '/' + state.maxHp + ' HP):</strong> Need at least ' + minHp + ' HP (20%) to enter combat.</div>' +
+        '<button class="btn" data-tab="sanctuary">Heal Now</button></div>';
+    }
+
+    if (ui.battleResult) {
+      var br = ui.battleResult;
+      html += '<div class="item-row ' + (br.win ? "threat-low" : "threat-high") + '">' +
+        '<div class="item-left">' +
+          svgPortrait(br.rival.name, 52) +
+          '<div class="item-info">' +
+            '<div class="item-name" style="color:' + (br.win ? "var(--green)" : "var(--crimson)") + ';">' +
+              (br.win ? "VICTORY vs " : "DEFEATED BY ") + esc(br.rival.name) +
+            '</div>' +
+            '<div class="tags">' +
+              '<span class="tag">ATK Roll ' + br.pRoll + ' vs DEF ' + br.rRoll + '</span>' +
+              '<span class="tag neg">-' + br.hpLoss + ' HP</span>' +
+              (br.win
+                ? '<span class="tag gold">+$' + fmtNum(br.cashDelta) + ' Blood</span><span class="tag blue">+' + br.xpGain + ' XP</span>'
+                : '<span class="tag neg">-$' + fmtNum(br.cashDelta) + ' Lost</span>') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="btn-group">' +
+          '<button class="btn" data-fight="' + br.rival.id + '" ' + ((lowHp || state.st < 1) ? "disabled" : "") + '>Attack Again</button>' +
+          '<button class="btn btn-sec" data-tab="sanctuary">Heal Now</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    for (var i = 0; i < ui.rivals.length; i++) {
+      var r = ui.rivals[i];
+      html += '<div class="item-row ' + r.rowClass + '">' +
+        '<div class="item-left">' +
+          svgPortrait(r.name, 50) +
+          '<div class="item-info">' +
+            '<div class="item-name">' + esc(r.name) + ' <span class="tag ' + r.threatClass + '">' + r.threat + '</span></div>' +
+            '<div class="sub">Level ' + r.level + ' &bull; Coven: ' + r.clan + ' &bull; Est. Loot: $' + fmtNum(r.lootMin) + '–$' + fmtNum(r.lootMax) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="btn-group">' +
+          '<button class="btn btn-sec" data-bounty-rival="' + esc(r.name) + '">Bounty</button>' +
+          '<button class="btn" data-fight="' + r.id + '" ' + ((lowHp || state.st < 1) ? "disabled" : "") + '>Attack (-1 ST)</button>' +
+        '</div>' +
+      '</div>';
+    }
+    return html + '</div>';
+  }
+
+  /* TAB 3: HIT LIST */
+  function renderHitListTab() {
+    var minHp = Math.ceil(state.maxHp * 0.20);
+    var lowHp = state.hp < minHp;
+    var remSec = 300 - Math.floor((Date.now() - (state.ts.bountyRefresh || 0)) / 1000);
+    var freeReady = remSec <= 0;
+
+    var html = '<div class="card">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title">Blood Hunter\'s Hit List</div><div class="sub">Execute marked targets (-2 Stamina) for high Blood payouts</div></div>' +
+        '<div class="btn-group">' +
+          '<button class="btn btn-sec" id="btn-free-bounty-ref" data-action="refresh-bounties-free" ' + (freeReady ? "" : "disabled") + '>' + (freeReady ? "Free Refresh Ready" : "Free Refresh (" + fmtTime(remSec) + ")") + '</button>' +
+          '<button class="btn btn-gold" data-action="refresh-bounties-paid" ' + (state.cash < 250 ? "disabled" : "") + '>Instant Refresh ($250)</button>' +
+        '</div>' +
+      '</div>';
+
+    for (var i = 0; i < ui.bountyTargets.length; i++) {
+      var b = ui.bountyTargets[i];
+      var canExec = !lowHp && state.st >= 2;
+      html += '<div class="item-row threat-even">' +
+        '<div class="item-left">' +
+          svgPortrait(b.name, 50) +
+          '<div class="item-info">' +
+            '<div class="item-name">' + esc(b.name) + ' <span class="tag gold">Bounty: $' + fmtNum(b.payout) + '</span></div>' +
+            '<div class="sub">Level ' + b.level + ' &bull; Expires in <span data-bounty-exp="' + b.expiresAt + '">' + fmtTime((b.expiresAt - Date.now()) / 1000) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<button class="btn" data-exec-bounty="' + b.id + '" ' + (canExec ? "" : "disabled") + '>Execute Hit (-2 ST)</button>' +
+      '</div>';
+    }
+    html += '</div>';
+
+    html += '<div class="card">' +
+      '<div class="card-head"><div><div class="card-title">Post a Blood Contract</div><div class="sub">Hire Shadow Hunters to eliminate any rival (Min $1,000 + 15% Hunter\'s Guild fee)</div></div></div>' +
+      '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+        '<input type="text" id="inp-bounty-name" style="flex:1; min-width:160px;" placeholder="Target vampire name..." value="' + esc(ui.bountyPrefill) + '">' +
+        '<input type="number" id="inp-bounty-amt" style="width:160px;" placeholder="Payout ($1,000+)" min="1000">' +
+        '<button class="btn btn-gold" data-action="post-bounty">Post Bounty (+15% Fee)</button>' +
+      '</div>';
+
+    if (state.postedBounties.length > 0) {
+      html += '<div style="margin-top:10px;">';
+      for (var p = 0; p < state.postedBounties.length; p++) {
+        var pb = state.postedBounties[p];
+        html += '<div class="item-row"><span><strong>Contract Active:</strong> ' + esc(pb.target) + ' ($' + fmtNum(pb.payout) + ')</span>' +
+          '<span class="tag gold">Assassin ETA: <span data-bounty-exp="' + pb.resolveAt + '">' + fmtTime((pb.resolveAt - Date.now()) / 1000) + '</span></span></div>';
+      }
+      html += '</div>';
+    }
+    return html + '</div>';
+  }
+
+  /* TAB 4: ABILITIES */
+  function renderAbilitiesTab() {
+    var cs = getCombatStats();
+    var cats = [
+      { key: "weapon", label: "Weapons & Blood Powers" },
+      { key: "relic", label: "Relics & Nocturnal Armor" },
+      { key: "minion", label: "Bound Minions & Thralls" }
+    ];
+    var html = '<div class="card">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title">Dark Arsenal & Abilities</div>' +
+        '<div class="sub">Clan Size (<strong>' + state.clanSize + '</strong>) equips your strongest ' + state.clanSize + ' items per category in combat.</div></div>' +
+        '<div class="sub">Total ATK: <strong>' + cs.totalAtk + '</strong> &bull; Total DEF: <strong>' + cs.totalDef + '</strong></div>' +
+      '</div>';
+
+    for (var c = 0; c < cats.length; c++) {
+      var cat = cats[c];
+      var summary = cs.cats[cat.key];
+      html += '<div style="margin:10px 0 6px; font-weight:700; color:var(--gold);">' + cat.label +
+        ' <span class="sub">(Equipped: ' + summary.active + '/' + state.clanSize + ' | Owned: ' + summary.owned + ')</span></div>';
+      var list = ABILITIES.filter(function(a) { return a.cat === cat.key; });
+      var remainingCap = state.clanSize;
+      // Sort descending temporarily just to know which items are actively equipped
+      var sortedCopy = list.slice().sort(function(x, y) { return (y.atk + y.def) - (x.atk + x.def); });
+      var activeMap = {};
+      for (var s = 0; s < sortedCopy.length; s++) {
+        var qOwned = state.abilities[sortedCopy[s].id] || 0;
+        var eq = Math.min(remainingCap, qOwned);
+        activeMap[sortedCopy[s].id] = eq;
+        remainingCap -= eq;
+      }
+
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        var owned = state.abilities[a.id] || 0;
+        var eqCount = activeMap[a.id] || 0;
+        html += '<div class="item-row tier-' + a.tier + '">' +
+          '<div class="item-left">' +
+            svgMedallion(a.id, a.tier, 44) +
+            '<div class="item-info">' +
+              '<div class="item-name">' + esc(a.name) + ' <span class="tag">Tier ' + a.tier + '</span> <span class="tag">Owned: ' + owned + '</span>' +
+              (eqCount > 0 ? ' <span class="tag purple">Equipped: ' + eqCount + '</span>' : '') + '</div>' +
+              '<div class="tags">' +
+                '<span class="tag pos">+' + a.atk + ' ATK</span>' +
+                '<span class="tag blue">+' + a.def + ' DEF</span>' +
+                '<span class="tag gold">$' + fmtNum(a.price) + '</span>' +
+                (a.upkeep > 0 ? '<span class="tag neg">Upkeep: -$' + a.upkeep + '/hr</span>' : '<span class="tag">No Upkeep</span>') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="btn-group">' +
+            '<button class="btn" data-buy-ab="' + a.id + '" data-qty="1" ' + (state.cash < a.price ? "disabled" : "") + '>Buy x1</button>' +
+            '<button class="btn btn-sec" data-buy-ab="' + a.id + '" data-qty="5" ' + (state.cash < a.price * 5 ? "disabled" : "") + '>x5</button>' +
+            (owned > 0 ? '<button class="btn btn-sec" data-sell-ab="' + a.id + '">Sell</button>' : '') +
+          '</div>' +
+        '</div>';
+      }
+    }
+    return html + '</div>';
+  }
+
+  /* TAB 5: DOMINION */
+  function renderDominionTab() {
+    var flow = getCashflow();
+    var html = '<div class="card">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title">Nocturnal Dominion — Real Estate</div>' +
+        '<div class="sub">Prices scale +10% per owned unit &bull; Collected automatically every 60 minutes</div></div>' +
+        '<div class="tags">' +
+          '<span class="tag pos">Gross Income: +$' + fmtNum(flow.income) + '/hr</span>' +
+          '<span class="tag neg">Ability Upkeep: -$' + fmtNum(flow.upkeep) + '/hr</span>' +
+          '<span class="tag gold">Net Cashflow: ' + (flow.net >= 0 ? "+$" : "-$") + fmtNum(Math.abs(flow.net)) + '/hr</span>' +
+        '</div>' +
+      '</div>';
+
+    for (var i = 0; i < PROPERTIES.length; i++) {
+      var p = PROPERTIES[i];
+      var owned = state.properties[p.id] || 0;
+      var p1 = getPropPrice(p, owned);
+      var p5 = getPropBulkPrice(p, owned, 5);
+      var roi = ((p.income / p1) * 100).toFixed(1);
+      html += '<div class="item-row tier-' + p.tier + '">' +
+        '<div class="item-left">' +
+          svgMedallion(p.id, p.tier, 44) +
+          '<div class="item-info">' +
+            '<div class="item-name">' + esc(p.name) + ' <span class="tag">Owned: ' + owned + '</span></div>' +
+            '<div class="tags">' +
+              '<span class="tag pos">+$' + fmtNum(p.income) + '/hr each</span>' +
+              '<span class="tag gold">Next: $' + fmtNum(p1) + '</span>' +
+              '<span class="tag blue">ROI: ' + roi + '%/hr</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="btn-group">' +
+          '<button class="btn" data-buy-prop="' + p.id + '" data-qty="1" ' + (state.cash < p1 ? "disabled" : "") + '>Buy x1 ($' + fmtNum(p1) + ')</button>' +
+          '<button class="btn btn-sec" data-buy-prop="' + p.id + '" data-qty="5" ' + (state.cash < p5 ? "disabled" : "") + '>x5 ($' + fmtNum(p5) + ')</button>' +
+          (owned > 0 ? '<button class="btn btn-sec" data-sell-prop="' + p.id + '">Sell</button>' : '') +
+        '</div>' +
+      '</div>';
+    }
+    return html + '</div>';
+  }
+
+  /* TAB 6: COVEN */
+  function renderCovenTab() {
+    var cs = getCombatStats();
+    var fledglingCost = 400 + state.clanSize * 180;
+    var html = '<div class="card">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title">Coven Bloodline & Active Gear Cap (' + state.clanSize + ')</div>' +
+        '<div class="sub">Each Coven member lets you equip 1 Weapon, 1 Relic, and 1 Minion in battle.</div></div>' +
+        '<div class="tags">' +
+          '<span class="tag">Weapons: ' + cs.cats.weapon.active + '/' + state.clanSize + '</span>' +
+          '<span class="tag">Relics: ' + cs.cats.relic.active + '/' + state.clanSize + '</span>' +
+          '<span class="tag">Minions: ' + cs.cats.minion.active + '/' + state.clanSize + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="grid-2">' +
+        '<div class="item-row">' +
+          '<div><strong>Sire a Fledgling (+1 Clan)</strong><div class="sub">$' + fmtNum(fledglingCost) + ' Blood + 5 Energy</div></div>' +
+          '<button class="btn" data-recruit="fledgling" ' + ((state.cash < fledglingCost || state.en < 5) ? "disabled" : "") + '>Sire</button>' +
+        '</div>' +
+        '<div class="item-row">' +
+          '<div><strong>Dark Elder Pact (+2 Clan)</strong><div class="sub">Costs 2 Skill Points</div></div>' +
+          '<button class="btn btn-gold" data-recruit="pact" ' + (state.sp < 2 ? "disabled" : "") + '>Seal Pact</button>' +
+        '</div>' +
+      '</div>' +
+      '<div style="margin-top:8px; padding-top:10px; border-top:1px solid var(--border);">' +
+        '<div class="sub" style="margin-bottom:6px;">Your Shareable Bloodline Code: <strong style="color:var(--gold);">' + esc(state.myCovenCode) + '</strong> &bull; Starter Codes: <strong>NOSFERATU</strong>, <strong>CRIMSON7</strong>, <strong>DRACULA</strong></div>' +
+        '<div style="display:flex; gap:6px;">' +
+          '<input type="text" id="inp-coven-code" placeholder="Enter Bloodline Coven Code...">' +
+          '<button class="btn btn-sec" data-action="redeem-code">Redeem Code</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Coven Roster (' + state.clanSize + ' Immortals)</span><span class="sub">Your sworn bloodline lieutenants</span></div>' +
+      '<div class="grid-3">' +
+        '<div class="roster-card">' + svgPortrait(getPlayerSeed(), 38) + '<div><div class="item-name">' + esc(state.name) + '</div><div class="sub">Coven Leader (Lvl ' + state.level + ')</div></div></div>' +
+        state.covenRoster.slice(0, 11).map(function(mName, idx) {
+          return '<div class="roster-card">' + svgPortrait(mName, 38) + '<div><div class="item-name">' + esc(mName) + '</div><div class="sub">Sworn Thrall #' + (idx + 1) + '</div></div></div>';
+        }).join("") +
+      '</div></div>';
+
+    return html;
+  }
+
+  /* TAB 7: SANCTUARY */
+  function renderSanctuaryTab() {
+    var missingHp = state.maxHp - state.hp;
+    var healCost = missingHp > 0 ? Math.max(25, missingHp * (8 + state.level * 3)) : 0;
+
+    return '<div class="grid-2">' +
+      '<div class="card">' +
+        '<div class="card-head"><span class="card-title">Blood Bank Vault</span><span class="sub">10% Deposit Fee &bull; 0% Withdraw</span></div>' +
+        '<div class="sub" style="margin-bottom:8px;">Unbanked Blood: <strong style="color:var(--green);">$' + fmtNum(state.cash) + '</strong> &bull; Protected Vault: <strong style="color:var(--gold);">$' + fmtNum(state.vault) + '</strong></div>' +
+        '<div class="sub" id="vault-fee-preview" style="margin-bottom:8px; color:var(--muted);">Enter an amount to preview the 10% Vault deposit fee.</div>' +
+        '<div style="display:flex; gap:5px; margin-bottom:6px;">' +
+          '<button class="btn btn-sec" data-fill-dep="0.25">25%</button>' +
+          '<button class="btn btn-sec" data-fill-dep="0.50">50%</button>' +
+          '<button class="btn btn-sec" data-fill-dep="1">Max</button>' +
+        '</div>' +
+        '<div style="display:flex; gap:6px; margin-bottom:10px;">' +
+          '<input type="number" id="inp-deposit" placeholder="Deposit amount..." min="1" max="' + state.cash + '">' +
+          '<button class="btn btn-gold" data-action="do-deposit">Deposit</button>' +
+        '</div>' +
+        '<div style="display:flex; gap:6px;">' +
+          '<input type="number" id="inp-withdraw" placeholder="Withdraw amount (0% fee)..." min="1" max="' + state.vault + '">' +
+          '<button class="btn btn-sec" data-action="fill-max-with">Max</button>' +
+          '<button class="btn btn-green" data-action="do-withdraw">Withdraw</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><span class="card-title">Crimson Healer</span><span class="sub">Sanguine Restoration</span></div>' +
+        '<div class="sub" style="margin-bottom:10px;">Current Vitality: <strong>' + state.hp + ' / ' + state.maxHp + ' HP</strong>' +
+          (missingHp > 0 ? ' (Missing ' + missingHp + ' HP)' : ' (Full Vitality)') + '</div>' +
+        (missingHp > 0
+          ? '<button class="btn" style="width:100%;" data-action="heal-full" ' + (state.cash < healCost ? "disabled" : "") + '>Restore Full Health (-$' + fmtNum(healCost) + ')</button>'
+          : '<button class="btn btn-sec" style="width:100%;" disabled>Health Fully Restored</button>') +
+      '</div>' +
+    '</div>';
+  }
+
+  /* TAB 8: PROFILE */
+  function renderProfileTab() {
+    var cs = getCombatStats();
+    var rIdx = getRankIndex();
+
+    var html = '<div class="card">' +
+      '<div class="hero-banner">' +
+        svgPortrait(getPlayerSeed(), 76) +
+        '<div style="flex:1; min-width:200px;">' +
+          '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+            svgRankCrest(rIdx, 32) +
+            '<strong style="font-size:1.15rem; color:#fff;">' + esc(state.name) + '</strong>' +
+            '<span class="rank-badge">' + getRankTitle() + ' (Lvl ' + state.level + ')</span>' +
+          '</div>' +
+          '<div class="sub" style="margin-top:4px;">Active ATK: <strong>' + cs.totalAtk + '</strong> &bull; Active DEF: <strong>' + cs.totalDef + '</strong> &bull; Coven Size: <strong>' + state.clanSize + '</strong> &bull; Net Worth: <strong>$' + fmtNum(state.cash + state.vault) + '</strong></div>' +
+          '<div class="rank-track">' +
+            RANKS.map(function(rk, idx) {
+              var cls = idx === rIdx ? "current" : (idx < rIdx ? "unlocked" : "");
+              return '<span class="rank-step ' + cls + '">' + svgRankCrest(idx, 16) + ' L' + rk.lvl + ' ' + rk.title + '</span>';
+            }).join("") +
+          '</div>' +
+        '</div>' +
+        '<button class="btn btn-sec" data-action="shift-visage">Shift Visage</button>' +
+      '</div>' +
+    '</div>';
+
+    html += '<div class="grid-2">' +
+      '<div class="card">' +
+        '<div class="card-head"><span class="card-title">Skill Point Allocation</span><span class="tag gold">Available: ' + state.sp + ' SP</span></div>' +
+        '<div class="item-row"><span>Base Attack (<strong>' + state.baseAtk + '</strong> | Total ' + cs.totalAtk + ')</span><button class="btn" data-sp="atk" ' + (state.sp < 1 ? "disabled" : "") + '>+2 ATK (1 SP)</button></div>' +
+        '<div class="item-row"><span>Base Defense (<strong>' + state.baseDef + '</strong> | Total ' + cs.totalDef + ')</span><button class="btn" data-sp="def" ' + (state.sp < 1 ? "disabled" : "") + '>+2 DEF (1 SP)</button></div>' +
+        '<div class="item-row"><span>Max Health (<strong>' + state.maxHp + '</strong>)</span><button class="btn" data-sp="hp" ' + (state.sp < 1 ? "disabled" : "") + '>+10 HP (1 SP)</button></div>' +
+        '<div class="item-row"><span>Max Energy (<strong>' + state.maxEn + '</strong>)</span><button class="btn" data-sp="en" ' + (state.sp < 1 ? "disabled" : "") + '>+1 EN (1 SP)</button></div>' +
+        '<div class="item-row"><span>Max Stamina (<strong>' + state.maxSt + '</strong>)</span><button class="btn" data-sp="st" ' + (state.sp < 1 ? "disabled" : "") + '>+1 ST (1 SP)</button></div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><span class="card-title">Career Stats, Identity & Saves</span></div>' +
+        '<div class="sub" style="margin-bottom:8px;">Wins: <strong>' + state.stats.wins + '</strong> &bull; Losses: <strong>' + state.stats.losses + '</strong> &bull; Bounties: <strong>' + state.stats.bounties + '</strong> &bull; Stolen: <strong>$' + fmtNum(state.stats.stolen) + '</strong> &bull; Missions: <strong>' + state.stats.missions + '</strong></div>' +
+        '<div style="display:flex; gap:6px; margin-bottom:10px;">' +
+          '<input type="text" id="inp-vamp-name" value="' + esc(state.name) + '" maxlength="24">' +
+          '<button class="btn btn-sec" data-action="rename-vamp">Rename</button>' +
+        '</div>' +
+        '<div class="btn-group" style="margin-bottom:8px;">' +
+          '<button class="btn btn-sec" data-action="export-save">Export JSON</button>' +
+          '<button class="btn btn-sec" data-action="import-save">Import JSON</button>' +
+          (!ui.confirmReset
+            ? '<button class="btn" data-action="ask-reset">Reset Save</button>'
+            : '<button class="btn" style="background:#dc2626;" data-action="confirm-reset">Confirm Wipe</button><button class="btn btn-sec" data-action="cancel-reset">Cancel</button>') +
+        '</div>' +
+        '<textarea id="save-json-box" rows="2" placeholder="Paste or copy save JSON here..."></textarea>' +
+        '<div style="margin-top:10px; font-weight:700; font-size:0.84rem; margin-bottom:4px;">Nightly Chronicle</div>' +
+        '<div class="log-list">' + state.log.map(function(l) { return '<div>' + esc(l) + '</div>'; }).join("") + '</div>' +
+      '</div>' +
+    '</div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Bloodline Achievements (16)</span><span class="sub">Complete milestones for permanent Skill Points & Blood</span></div><div class="grid-2">';
+    for (var j = 0; j < ACHIEVEMENTS.length; j++) {
+      var a = ACHIEVEMENTS[j];
+      var cur = getAchProgress(a);
+      var done = Boolean(state.achievements[a.id]);
+      var ready = !done && cur >= a.target;
+      var pct = Math.min(100, Math.round((cur / a.target) * 100));
+      var rew = a.rewardType === "sp" ? ("+" + a.reward + " SP") : ("+$" + fmtNum(a.reward));
+      html += '<div class="item-row ' + (done ? "threat-low" : (ready ? "tier-5" : "")) + '">' +
+        '<div class="item-info">' +
+          '<div class="item-name">' + esc(a.name) + ' <span class="tag">' + a.cat + '</span></div>' +
+          '<div class="sub">' + esc(a.desc) + ' (' + fmtNum(Math.min(cur, a.target)) + '/' + fmtNum(a.target) + ')</div>' +
+          '<div class="mini-bar"><div class="mini-fill" style="width:' + pct + '%"></div></div>' +
+        '</div>' +
+        (done ? '<span class="tag pos">Claimed</span>' :
+          ready ? '<button class="btn btn-gold" data-claim-ach="' + a.id + '">Claim ' + rew + '</button>' :
+          '<span class="tag">' + rew + '</span>') +
+      '</div>';
+    }
+    return html + '</div></div>';
+  }
+
+  function render() {
+    renderHud();
+    renderNav();
+    renderToast();
+    var container = document.getElementById("tab-content");
+    if (ui.tab === "missions") container.innerHTML = renderMissionsTab();
+    else if (ui.tab === "fight") container.innerHTML = renderFightTab();
+    else if (ui.tab === "hitlist") container.innerHTML = renderHitListTab();
+    else if (ui.tab === "abilities") container.innerHTML = renderAbilitiesTab();
+    else if (ui.tab === "dominion") container.innerHTML = renderDominionTab();
+    else if (ui.tab === "coven") container.innerHTML = renderCovenTab();
+    else if (ui.tab === "sanctuary") container.innerHTML = renderSanctuaryTab();
+    else container.innerHTML = renderProfileTab();
+  }
+
+  /* =========================================================================
+     9. EVENT DELEGATION & BOOTSTRAP
+     ========================================================================= */
+  document.addEventListener("input", function(e) {
+    if (e.target && e.target.id === "inp-deposit") {
+      var prev = document.getElementById("vault-fee-preview");
+      var val = Math.floor(Number(e.target.value) || 0);
+      if (prev) {
+        if (val > 0) {
+          var fee = Math.floor(val * 0.10);
+          prev.innerHTML = '10% Fee: <strong style="color:var(--crimson);">-$' + fmtNum(fee) + '</strong> &rarr; Net Vaulted: <strong style="color:var(--gold);">$' + fmtNum(val - fee) + '</strong>';
+        } else {
+          prev.textContent = "Enter an amount to preview the 10% Vault deposit fee.";
+        }
+      }
+    }
+  });
+
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var cx = e.clientX || window.innerWidth * 0.5;
+    var cy = e.clientY || window.innerHeight * 0.42;
+
+    if (btn.dataset.tab) {
+      playSfx("click");
+      ui.tab = btn.dataset.tab;
+      ui.confirmReset = false;
+      render();
+      return;
+    }
+    if (btn.dataset.tier) { playSfx("click"); ui.tier = Number(btn.dataset.tier); render(); return; }
+    if (btn.dataset.runMission) { runMission(btn.dataset.runMission, cx, cy); return; }
+    if (btn.dataset.fight) { fightRival(btn.dataset.fight, cx, cy); return; }
+    if (btn.dataset.bountyRival) {
+      playSfx("click");
+      ui.bountyPrefill = btn.dataset.bountyRival;
+      ui.tab = "hitlist";
+      render();
+      return;
+    }
+    if (btn.dataset.execBounty) { executeBounty(btn.dataset.execBounty, cx, cy); return; }
+    if (btn.dataset.buyAb) { buyAbility(btn.dataset.buyAb, Number(btn.dataset.qty), cx, cy); return; }
+    if (btn.dataset.sellAb) { sellAbility(btn.dataset.sellAb); return; }
+    if (btn.dataset.buyProp) { buyProperty(btn.dataset.buyProp, Number(btn.dataset.qty), cx, cy); return; }
+    if (btn.dataset.sellProp) { sellProperty(btn.dataset.sellProp); return; }
+    if (btn.dataset.recruit) { recruitCoven(btn.dataset.recruit, cx, cy); return; }
+    if (btn.dataset.sp) { spendSkillPoint(btn.dataset.sp, cx, cy); return; }
+    if (btn.dataset.claimAch) { claimAchievement(btn.dataset.claimAch, cx, cy); return; }
+    if (btn.dataset.fillDep) {
+      var di = document.getElementById("inp-deposit");
+      if (di) {
+        di.value = Math.floor(state.cash * Number(btn.dataset.fillDep));
+        di.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return;
+    }
+
+    var act = btn.dataset.action;
+    if (act === "toggle-sfx") { state.muted = !state.muted; saveState(); renderHud(); }
+    else if (act === "shift-visage") {
+      playSfx("click");
+      state.avatarSeed = ((state.avatarSeed || 0) + 1) % 9999;
+      triggerVfx("gold", cx, cy);
+      saveState();
+      setToast("gold", "Shifted vampire visage.");
+      render();
+    }
+    else if (act === "close-toast") { ui.toast = null; renderToast(); }
+    else if (act === "scout-rivals") { playSfx("click"); generateRivals(); setToast("gold", "Scouted 7 rival vampires."); render(); }
+    else if (act === "refresh-bounties-free") { refreshBountiesAction(false, cx, cy); }
+    else if (act === "refresh-bounties-paid") { refreshBountiesAction(true, cx, cy); }
+    else if (act === "heal-full") { healFull(cx, cy); }
+    else if (act === "fill-max-with") { var w = document.getElementById("inp-withdraw"); if (w) w.value = state.vault; }
+    else if (act === "do-deposit") { var di2 = document.getElementById("inp-deposit"); if (di2) vaultDeposit(di2.value, cx, cy); }
+    else if (act === "do-withdraw") { var wi = document.getElementById("inp-withdraw"); if (wi) vaultWithdraw(wi.value, cx, cy); }
+    else if (act === "redeem-code") { var ci = document.getElementById("inp-coven-code"); if (ci) redeemCovenCode(ci.value, cx, cy); }
+    else if (act === "post-bounty") {
+      var bn = document.getElementById("inp-bounty-name");
+      var ba = document.getElementById("inp-bounty-amt");
+      if (bn && ba) postBounty(bn.value, ba.value);
+    }
+    else if (act === "rename-vamp") {
+      var vn = document.getElementById("inp-vamp-name");
+      if (vn && vn.value.trim()) {
+        state.name = vn.value.trim().slice(0, 24);
+        saveState();
+        setToast("good", "Renamed vampire to " + state.name + ".");
+        render();
+      }
+    }
+    else if (act === "export-save") {
+      var box = document.getElementById("save-json-box");
+      if (box) {
+        box.value = JSON.stringify(state);
+        box.select();
+        try { document.execCommand("copy"); } catch (err) {}
+        setToast("good", "Save JSON exported to box & copied.");
+        renderToast();
+      }
+    }
+    else if (act === "import-save") {
+      var box2 = document.getElementById("save-json-box");
+      if (box2 && box2.value.trim()) {
+        try {
+          var obj = JSON.parse(box2.value.trim());
+          if (!obj || typeof obj !== "object" || Array.isArray(obj) || typeof obj.level !== "number" || !Number.isFinite(obj.level)) throw new Error("Invalid save");
+          state = normalizeState(obj);
+          saveState();
+          processTimers();
+          generateRivals();
+          generateBounties();
+          setToast("good", "Save imported successfully!");
+          render();
+        } catch (err) {
+          playSfx("err");
+          setToast("bad", "Invalid JSON save string.");
+          renderToast();
+        }
+      }
+    }
+    else if (act === "ask-reset") { ui.confirmReset = true; render(); }
+    else if (act === "cancel-reset") { ui.confirmReset = false; render(); }
+    else if (act === "confirm-reset") {
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem("crimson_reign_save");
+      state = defaultState();
+      ui.confirmReset = false;
+      ui.battleResult = null;
+      generateRivals();
+      generateBounties();
+      saveState();
+      setToast("gold", "Progress reset. A new immortal rises.");
+      render();
+    }
+  });
+
+  try {
+    loadState();
+    processTimers();
+    generateRivals();
+    generateBounties();
+    initCanvas();
+    render();
+    updateTimersOnly();
+    setInterval(updateTimersOnly, 1000);
+  } catch (err) {
+    showFatalError(err);
+  }
+})();
+</script>
+</body>
+</html>
